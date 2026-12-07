@@ -1,0 +1,10 @@
+﻿{
+  "name": "drawing-studio",
+  "productName": "工程制图建模台",
+  "version": "1.1.0",
+  "description": "布尔建模 · 三视图自动投影 · 由视图建形",
+  "main": "main.js",
+  "author": "YG",
+  "license": "MIT",
+  "private": true
+}

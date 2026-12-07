@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>mirror-cut-test</title></head>
+<body style="font-family:monospace;white-space:pre-wrap;padding:16px">
+<div id="out">RUNNING…</div>
+<script src="../app/web/vendor/three.min.js"></script>
+<script src="../app/web/vendor/manifold.bundle.js"></script>
+<script src="../app/web/feature-mesh.js"></script>
+<script src="../app/web/solid.js"></script>
+<script>
+const lines = [];
+let fails = 0;
+function log(s){ lines.push(s); document.getElementById('out').textContent = lines.join('\n'); }
+function check(name, cond, detail){
+  if (cond) log('PASS  ' + name + (detail ? '  [' + detail + ']' : ''));
+  else { fails++; log('FAIL  ' + name + (detail ? '  [' + detail + ']' : '')); }
+}
+function bb(s){ const b = s.boundingBox(); return { min: b.min, max: b.max }; }
+function near(a, b){ return Math.abs(a - b) < 1e-3; }
+function bbEq(b, min, max){
+  return near(b.min[0],min[0]) && near(b.min[1],min[1]) && near(b.min[2],min[2])
+      && near(b.max[0],max[0]) && near(b.max[1],max[1]) && near(b.max[2],max[2]);
+}
+function fmt(b){ return '(' + b.min.map(v=>+v.toFixed(2)) + ') → (' + b.max.map(v=>+v.toFixed(2)) + ')'; }
+
+// 不对称盒子：x 0..10, y 0..4, z 0..6（体积 240）
+const positions = [0,0,0, 10,0,0, 10,4,0, 0,4,0, 0,0,6, 10,0,6, 10,4,6, 0,4,6];
+const indices = [0,2,1, 0,3,2, 4,5,6, 4,6,7, 0,1,5, 0,5,4, 3,7,6, 3,6,2, 0,4,7, 0,7,3, 1,2,6, 1,6,5];
+
+(async () => {
+  try {
+    await Solid.init();
+    log('Solid.ready = ' + Solid.ready);
+    const box = Solid.fromMesh(positions, indices, 1e-4);
+    check('基础盒子创建', !!box && box.status() === 'NoError', fmt(bb(box)));
+
+    // 1) 三个轴的镜像（修复前 Y/Z 不生效）
+    const mx = Solid.mirror(box, 'x', 0);
+    check('X 镜像', !!mx && bbEq(bb(mx), [-10,0,0], [0,4,6]), mx ? fmt(bb(mx)) : 'null');
+    const my = Solid.mirror(box, 'y', 0);
+    check('Y 镜像（原 Bug）', !!my && bbEq(bb(my), [0,-4,0], [10,0,6]), my ? fmt(bb(my)) : 'null');
+    const mz = Solid.mirror(box, 'z', 0);
+    check('Z 镜像（原 Bug）', !!mz && bbEq(bb(mz), [0,0,-6], [10,4,0]), mz ? fmt(bb(mz)) : 'null');
+
+    // 2) 带平面位置的镜像：关于 y=5 镜像 → y 6..10
+    const my5 = Solid.mirror(box, 'y', 5);
+    check('Y 镜像 planePos=5', !!my5 && bbEq(bb(my5), [0,6,0], [10,10,6]), my5 ? fmt(bb(my5)) : 'null');
+
+    // 3) 镜像后仍是有效流形实体（负行列式被内核接受）
+    check('镜像后状态 NoError', my && my.status() === 'NoError' && mz && mz.status() === 'NoError');
+    check('镜像后面数不变', my && my.numTri() === box.numTri(), my ? my.numTri() + ' tris' : '');
+
+    // 4) 剖切包装对象 → 修复后的特征树路径：取 .solid 再 cloneSolid（单位矩阵变换）
+    const res = Solid.cutByPlane(box, 'x', 5, 'positive');
+    check('cutByPlane 返回包装对象', !!res && !!res.solid && res.keep === 'positive');
+    const kept = res ? res.solid : null;
+    check('剖切保留 x≥5 半块', !!kept && bbEq(bb(kept), [5,0,0], [10,4,6]), kept ? fmt(bb(kept)) : 'null');
+    const cloned = Solid.transform(kept, new THREE.Matrix4());
+    check('cloneSolid 新路径（单位矩阵变换）', !!cloned && cloned.status() === 'NoError' && bbEq(bb(cloned), [5,0,0], [10,4,6]), cloned ? fmt(bb(cloned)) : 'null');
+    check('克隆是独立实体', cloned && cloned !== kept);
+
+    // 5) 镜像+剖切组合（特征树典型链路：先镜像再剖切）
+    const combo = Solid.cutByPlane(my, 'y', -2, 'negative');
+    check('镜像后再剖切', !!combo && !!combo.solid && bbEq(bb(combo.solid), [0,-4,0], [10,-2,6]), combo && combo.solid ? fmt(bb(combo.solid)) : 'null');
+
+    log('');
+    log(fails === 0 ? 'ALL TESTS PASSED' : fails + ' TEST(S) FAILED');
+    document.title = fails === 0 ? 'ALL-PASS' : 'HAS-FAIL';
+  } catch (e) {
+    log('ERROR: ' + (e && e.stack || e));
+    document.title = 'ERROR';
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>尺寸标注引擎 · 试版</title>
+<style>
+  body { margin: 0; background: #eef1ec; font: 14px/1.6 "Microsoft YaHei", "Segoe UI", sans-serif; color: #23302a; }
+  .wrap { max-width: 1100px; margin: 24px auto; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.hint { margin: 0 0 16px; color: #5d6b63; font-size: 13px; }
+  .sheet { background: #fff; box-shadow: 0 2px 16px rgba(20,40,30,.12); border-radius: 2px; }
+  svg { display: block; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>尺寸标注引擎 · dim-engine.js</h1>
+  <p class="hint">水平/垂直/链式尺寸、ø 引线、R 引线、孔组引线；字高 3.5mm、箭头 3×1mm，按 GB/T 4458.4 画法。下面这张图由引擎直接生成。</p>
+  <div class="sheet"><svg id="sheet" viewBox="0 0 840 594" xmlns="http://www.w3.org/2000/svg"></svg></div>
+</div>
+<script src="../app/web/dim-engine.js"></script>
+<script>
+(function () {
+  const E = window.DimEngine;
+  const S = 4;                        // 1mm = 4px
+  const ox = 150, oy = 430;           // 零件左下角（mm 0,0）在页面上的位置
+  const px = x => ox + x * S;
+  const py = y => oy - y * S;
+
+  const dims = [
+    E.createDim('linear', { x1: 20, y1: 0, x2: 120, y2: 0, offset: -12 }),
+    E.createDim('linear', { x1: 0, y1: 0, x2: 0, y2: 60, orient: 'vertical', offset: -14 }),
+    E.createDim('diameter', { cx: 70, cy: 30, d: 20, angle: Math.PI / 4, lead: 34 }),
+    E.createDim('radius', { cx: 20, cy: 60, r: 10, angle: Math.PI * 0.72, lead: 10 }),
+    E.createDim('leader', { x: 30, y: 14, angle: Math.PI * 0.87, length: 16, text: '4×ø8 通孔' }),
+    E.createDim('chain', { points: [{ x: 20, y: 0 }, { x: 50, y: 0 }, { x: 90, y: 0 }, { x: 120, y: 0 }], offset: -26 })
+  ];
+
+  const svg = document.getElementById('sheet');
+  let html = '<rect x="0" y="0" width="840" height="594" fill="#fff"/>';
+
+  // 零件：100×60 板，四角 R10
+  html += '<rect x="' + px(20) + '" y="' + py(60) + '" width="' + (100 * S) + '" height="' + (60 * S) +
+    '" rx="' + (10 * S) + '" fill="#f7faf7" stroke="#23302a" stroke-width="1.5"/>';
+  // 中心孔 ø20
+  html += '<circle cx="' + px(70) + '" cy="' + py(30) + '" r="' + (10 * S) + '" fill="#eef4ef" stroke="#23302a" stroke-width="1.5"/>';
+  // 四个 ø8 孔
+  [[30, 14], [90, 14], [30, 46], [90, 46]].forEach(function (p) {
+    html += '<circle cx="' + px(p[0]) + '" cy="' + py(p[1]) + '" r="' + (4 * S) + '" fill="#eef4ef" stroke="#23302a" stroke-width="1.5"/>';
+  });
+  // 中心线（点画线）
+  html += '<g stroke="#b4543e" stroke-width="1.1" stroke-dasharray="14 3 3 3">';
+  html += '<line x1="' + px(53) + '" y1="' + py(30) + '" x2="' + px(87) + '" y2="' + py(30) + '"/>';
+  html += '<line x1="' + px(70) + '" y1="' + py(47) + '" x2="' + px(70) + '" y2="' + py(13) + '"/>';
+  html += '</g>';
+
+  html += E.toSvg(dims, { scale: S, ox: ox, oy: oy, color: '#2a3830', textHeight: 3.5, lineWidth: 0.25 });
+  html += '<text x="60" y="570" font-size="13" fill="#5d6b63" font-family="Microsoft YaHei">100 × 60 板 · 中心 ø20 · 4×ø8 · 圆角 R10 —— 全部由 dim-engine 生成（单位 mm）</text>';
+  svg.innerHTML = html;
+  window.__dimSvg = svg.innerHTML;
+})();
+</script>
+</body>
+</html>

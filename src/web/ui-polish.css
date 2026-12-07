@@ -1,0 +1,99 @@
+/* ============================================================
+   ui-polish.css — 工程制图建模台 · 视觉 / 手感补丁
+   对应「视觉与手感改进清单」第 6（深色残留）、7（间距与可读性）、10（右栏快捷条）
+
+   约定
+   · 只做覆盖，不改 index.html / theme.js / app.js 里的任何原规则
+   · 深色一律走 html[data-theme="dark"] 前缀，浅色只改必要处
+   · 颜色优先取现有 token：--panel --line --line-2 --chip --orange --orange-soft
+   · 无 JS、无结构改动；删掉本文件 = 完全回退
+   · !important 只出现在「原值写在内联 style 里、不改源文件就压不住」的 4 处
+     （右键菜单、特征树行、图纸参数说明、快捷条分隔线，共 13 条声明），
+     每处都在旁边的注释里写明原因
+
+   接法（由总监做）：放在 index.html 的 <style> 之后
+     <link rel="stylesheet" href="ui-polish.css">
+   注意：theme.js 是运行时把暗色 CSS 注入到 <head> 末尾的，同权重会盖住本文件，
+        所以下面凡是和 theme.js 撞选择器的地方都多带了一级 body / :not()，不靠顺序取胜。
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   6-1 深色：图纸预览的“桌面”改成深色，白纸仍浮在上面
+   现状：theme.js 把 #sheetHost 定成 #DFE3DF —— 深色模式下整块仍是浅灰桌面，
+        和旁边的深色画布不是一套。
+   #sheetHost 由 app.js 建在 .viewsWrap 里；主题 CSS 后注入，同权重会赢，
+   这里加 body 提高一级权重，不需要 !important。
+   ------------------------------------------------------------ */
+html[data-theme="dark"] body #sheetHost{background:#121614}
+html[data-theme="dark"] body #sheetHost svg{box-shadow:0 8px 24px rgba(0,0,0,.45)}
+
+/* ------------------------------------------------------------
+   6-2 对象列表悬停
+   浅色：#A9B6AE 比原来的 --line-2(#C6CEC8) 深一档，才看得出“可点”
+   深色：#4A574F 描边 + #262E29 底，比 --panel(#1C211E) 亮一层
+   :not(.on) —— 已选中的行保留 .obj.on 的绿框绿底，不被悬停改掉
+   ------------------------------------------------------------ */
+.obj:not(.on):hover{border-color:#A9B6AE}
+html[data-theme="dark"] .obj:not(.on):hover{border-color:#4A574F;background:#262E29}
+
+/* ------------------------------------------------------------
+   6-3 段标题悬停（提示「这一栏可以点开/收起」）
+   --ink 在两套主题下都是「正文色」：浅色变深、深色变亮，一条规则够用
+   ------------------------------------------------------------ */
+.sec h4:hover{color:var(--ink)}
+
+/* ------------------------------------------------------------
+   6-4 仍在深色下露白的硬编码
+   a) 右键菜单 #objContextMenu
+      app.js 6662 行用内联 cssText 写死 background:#fff、border:#d5dcd3，
+      菜单项文字却是 var(--ink)。深色下就是白底 + #E7EBE8 浅字，几乎读不出来。
+      内联样式只能靠 !important 压住，故此处必须用；删本文件即恢复。
+      悬停同理：app.js 6716 行 mouseenter 时把内联背景改成 #f2f5f2，
+      需要在 :hover 上压一次；鼠标移开时 app.js 自己写回 transparent，
+      这条规则自然失效，不会把菜单项一直点亮。
+   ------------------------------------------------------------ */
+html[data-theme="dark"] #objContextMenu{
+  background:var(--panel)!important;
+  border-color:var(--line-2)!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.55)!important;
+}
+html[data-theme="dark"] #objContextMenu .ctx-item:hover{background:rgba(111,191,149,.16)!important}
+/* 危险项（删除 / 清空）内联写的是 #b4523a，在暗底上偏糊；换成深色主题的 --orange */
+html[data-theme="dark"] #objContextMenu .ctx-item[style*="b4523a"]{color:var(--orange)!important}
+/* 菜单表头和分隔线内联 #eef1ee，在暗底上是两道亮线 */
+html[data-theme="dark"] #objContextMenu > div[style*="eef1ee"]{border-bottom-color:var(--line)!important}
+html[data-theme="dark"] #objContextMenu > div[style*="height:1px"]{background:var(--line)!important}
+
+/* b) 特征树行 .ftRow
+   app.js 4473 行按状态内联 #fff(正常) / #f6f7f5(停用) / #fdeeeb(出错)，
+   文字是 var(--ink)。深色下白底浅字，同样读不出来。
+   压掉内联背景，同时保留三种状态的层次：
+     正常 → --chip(#232925)；停用 → --panel(更暗一层，配 0.45 透明度的删除线)；
+     出错 → --orange-soft 暗橙底 + 深色专用描边。
+   副作用：出错行不再是浅粉底；ERR 徽标和下方错误文字仍是红色，信息不丢。
+   ------------------------------------------------------------ */
+html[data-theme="dark"] .ftRow{background:var(--chip)!important}
+html[data-theme="dark"] .ftRow[style*="f6f7f5"]{background:var(--panel)!important}
+html[data-theme="dark"] .ftRow[style*="fdeeeb"]{background:var(--orange-soft)!important;border-color:#5A3A2C!important}
+
+/* ------------------------------------------------------------
+   7 间距与可读性
+   ------------------------------------------------------------ */
+/* 说明行 11 → 11.5。带内联 font-size 的 .hint（工具栏 12px、图纸参数说明、识别状态等）不受影响 */
+.hint{font-size:11.5px}
+/* 单位标签 X / Y / Z / 长 X：11 → 11.5，和 11.5 的字段名对齐 */
+.row .u{font-size:11.5px}
+/* 图纸参数里的 5 字标签（如「支耳中心距」）在 52px 里会折成两行：压成一行 */
+.row label{white-space:nowrap}
+/* 图纸参数说明行：index.html 693 行写死了内联 font-size:10.5px，只能 !important 提到 11px */
+#dpDesc{font-size:11px!important}
+
+/* ------------------------------------------------------------
+   10 右栏快捷条（加形体 / 照图纸建 / 上手）
+   背景本来就读 var(--panel)，深色下已经和面板一致，不用动；
+   只有那条 1px 分隔线是内联 box-shadow:0 1px 0 var(--line)，深色下几乎看不见 → 换 --line-2。
+   内联值，故 !important。
+   ------------------------------------------------------------ */
+html[data-theme="dark"] #quickStart{box-shadow:0 1px 0 var(--line-2)!important}
+/* 按钮高度显式跟 .btn 对齐（当前本就一致，写死是防止 .btn 以后改高度时这条掉队） */
+#quickStart .btn{height:26px;line-height:24px}

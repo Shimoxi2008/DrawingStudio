@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>shadow-test</title></head>
+<body style="margin:0">
+<canvas id="c" style="width:800px;height:450px;display:block"></canvas>
+<div id="out" style="font-family:monospace;padding:8px"></div>
+<script src="../app/web/vendor/three.min.js"></script>
+<script>
+const out = document.getElementById('out');
+out.textContent = 'THREE.REVISION=' + THREE.REVISION + ' ShadowMaterial=' + (typeof THREE.ShadowMaterial) + ' PCFSoft=' + THREE.PCFSoftShadowMap;
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(800, 450, false);
+renderer.setClearColor(0xdde2e0, 1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(34, 800/450, 1, 5000);
+camera.position.set(120, 110, 160); camera.lookAt(0, 25, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xc4cdc8, 1.15));
+const key = new THREE.DirectionalLight(0xffffff, 1.9); key.position.set(180, 320, 220); scene.add(key);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -280, right: 280, top: 280, bottom: -280, near: 10, far: 1200 });
+key.shadow.camera.updateProjectionMatrix();
+key.shadow.bias = -0.0004;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.ShadowMaterial({ opacity: 0.18 }));
+ground.rotation.x = -Math.PI/2; ground.position.y = -0.6; ground.receiveShadow = true; scene.add(ground);
+const box = new THREE.Mesh(new THREE.BoxGeometry(56, 64, 56), new THREE.MeshStandardMaterial({ color: 0xf1f4f1, roughness: 0.58, metalness: 0.04 }));
+box.position.y = 32; box.castShadow = true; box.receiveShadow = true; scene.add(box);
+renderer.render(scene, camera);
+out.textContent += ' | rendered. shadowMap.enabled=' + renderer.shadowMap.enabled + ' box.castShadow=' + box.castShadow + ' ground.receiveShadow=' + ground.receiveShadow;
+</script>
+</body></html>
