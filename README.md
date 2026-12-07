@@ -69,4 +69,6 @@ screenshots/    界面与出图截图
 
 ## 许可
 
-MIT（`src/package.json` 中声明）。内置的 three.js 与 manifold-3d 遵循各自许可证。
+MIT，见 [LICENSE](LICENSE)。内置的 three.js 与 manifold-3d 遵循各自许可证。
+
+欢迎提 Issue 或 PR：说清现象、复现步骤和期望结果即可。
