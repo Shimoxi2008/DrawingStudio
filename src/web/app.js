@@ -4683,6 +4683,12 @@
     });
     box.querySelectorAll('.ftRow[data-node]').forEach(function (row) {
       row.onclick = function () { showFeatureIO(row.dataset.node); };
+      row.ondblclick = function (ev) {
+        ev.preventDefault();
+        if (openDrawingFormForObject(o)) return;
+        toast('该物体没有可回填的图纸参数，请用「照图纸建」重新建模');
+      };
+      row.title = (row.title ? row.title + ' · ' : '') + '双击回到参数表单';
     });
   }
 
@@ -6037,6 +6043,7 @@
           scale: o.mesh.scale.toArray()
         },
         featureTree: o.featureTree ? FeatureTree.serialize(o.featureTree) : null,
+        drawingMeta: o.drawingMeta ? JSON.parse(JSON.stringify(o.drawingMeta)) : null,
         mesh: serializeObjectMesh(o),
         source: o.sourceFormat ? { format: o.sourceFormat, importedAt: new Date().toISOString() } : { format: 'manual', importedAt: null },
         sections: o.sectionMeta ? [o.sectionMeta] : [],
@@ -6094,7 +6101,8 @@
           id: od.id, kind: od.kind, name: od.name, params: od.params || {},
           solid: made.solid, _baseSolid: made.solid,
           mesh: new THREE.Mesh(made.geometry, MAT),
-          visible: od.visible !== false, isResult: !!od.isResult
+          visible: od.visible !== false, isResult: !!od.isResult,
+          drawingMeta: od.drawingMeta || null
         };
         if (od.source && od.source.format && od.source.format !== 'manual') rec.sourceFormat = od.source.format;
         if (od.sections && od.sections[0]) rec.sectionMeta = od.sections[0];
@@ -6191,7 +6199,11 @@
      用户把图纸上的尺寸标注填进表单，软件生成精确几何。
      比全自动图像识别可靠：人读图准，软件负责把参数变成几何。
      ============================================================ */
-  const drawingForm = { template: 'bracket', values: {}, groupsOpen: {} };
+  const drawingForm = { template: 'bracket', values: {}, groupsOpen: {}, sourceObjId: null };
+  let drawingLivePreview = null; // 半透明三维预览，不进 objects 列表
+  const MAT_DRAW_PREVIEW = new THREE.MeshStandardMaterial({
+    color: 0x6aa88a, roughness: 0.55, metalness: 0.02, transparent: true, opacity: 0.38, depthWrite: false
+  });
 
   function initDrawingForm() {
     drawingForm.values = DrawingParams.defaultsFor(drawingForm.template);
@@ -6306,13 +6318,56 @@
     showDpStep(n);
   }
 
+  function clearDrawingLivePreview() {
+    if (!drawingLivePreview) return;
+    try {
+      scene.remove(drawingLivePreview.mesh);
+      if (drawingLivePreview.mesh && drawingLivePreview.mesh.geometry) drawingLivePreview.mesh.geometry.dispose();
+      if (typeof releaseObjectSolids === 'function') releaseObjectSolids(drawingLivePreview);
+      else {
+        if (drawingLivePreview.solid && drawingLivePreview.solid.delete) drawingLivePreview.solid.delete();
+        if (drawingLivePreview._baseSolid && drawingLivePreview._baseSolid.delete && drawingLivePreview._baseSolid !== drawingLivePreview.solid) drawingLivePreview._baseSolid.delete();
+      }
+    } catch (e) { console.warn('清理图纸预览失败', e); }
+    drawingLivePreview = null;
+  }
+  function syncGenerateButtons() {
+    const gen = document.getElementById('dpGenerate');
+    const neu = document.getElementById('dpGenerateNew');
+    const has = !!(drawingForm.sourceObjId && getObj(drawingForm.sourceObjId));
+    if (gen) gen.textContent = has ? '更新此模型' : '生成模型';
+    if (neu) neu.style.display = has ? '' : 'none';
+  }
+  function openDrawingFormForObject(o) {
+    if (!o) return false;
+    const meta = o.drawingMeta;
+    if (meta && meta.template && DrawingParams.TEMPLATES[meta.template]) {
+      drawingForm.template = meta.template;
+      drawingForm.values = Object.assign(DrawingParams.defaultsFor(meta.template), meta.values || {});
+      drawingForm.sourceObjId = o.id;
+    } else if (o.featureTree && o.featureTree.base) {
+      // 无图纸元数据时，至少带回基体参数，模板保持当前
+      Object.assign(drawingForm.values, o.featureTree.base.params || o.params || {});
+      drawingForm.sourceObjId = o.id;
+    } else {
+      return false;
+    }
+    const tplSel = document.getElementById('dpTemplate');
+    if (tplSel) tplSel.value = drawingForm.template;
+    renderDrawingForm();
+    syncGenerateButtons();
+    focusDrawingStep(2);
+    scheduleDrawPreview();
+    toast('已载入「' + o.name + '」参数，可继续修改');
+    return true;
+  }
   let dpPreviewTimer = null;
   function scheduleDrawPreview() {
     clearTimeout(dpPreviewTimer);
     dpPreviewTimer = setTimeout(drawPreview, 320);
   }
 
-  /* 实时预览：算体积/高度，不落场景 */
+  /* 实时预览：文字概况 + 半透明三维预览（复用特征树缓存） */
   function drawPreview() {
     const out = document.getElementById('dpPreview');
     if (!out) return;
@@ -6320,6 +6375,7 @@
     if (!r.ok) {
       out.style.color = '#b4523a';
       out.textContent = r.errors.map(e => e.message).join('\n');
+      clearDrawingLivePreview();
       return;
     }
     out.style.color = 'var(--ink-2)';
@@ -6334,6 +6390,57 @@
     if (drawingForm.template === 'bracket' && Number(drawingForm.values.sideHoleDia) > 0) {
       const ax = drawingForm.values.sideHoleAxis || 'z';
       lines.push('侧面通孔沿 ' + ax.toUpperCase() + (ax === 'y' ? '（竖直）' : '（水平）'));
+    }
+    // 三维预览
+    if (!Solid.ready) {
+      lines.push('几何内核加载中，三维预览稍后出现…');
+      out.textContent = lines.join('\n');
+      return;
+    }
+    try {
+      if (!drawingLivePreview) {
+        const made0 = Solid.make(r.base.baseType, r.base.params);
+        if (!made0) throw new Error('预览基体失败');
+        drawingLivePreview = {
+          id: 'drawing-live-preview',
+          kind: r.base.baseType,
+          name: '图纸预览',
+          params: r.base.params,
+          solid: made0.solid,
+          _baseSolid: made0.solid,
+          mesh: new THREE.Mesh(made0.geometry, MAT_DRAW_PREVIEW),
+          visible: true,
+          isResult: false,
+          featureTree: FeatureTree.createTree(r.base.baseType, r.base.params),
+          treeCache: null,
+          _preview: true
+        };
+        drawingLivePreview.mesh.userData.rec = drawingLivePreview;
+        drawingLivePreview.mesh.raycast = function () {}; // 不参与点选
+        scene.add(drawingLivePreview.mesh);
+        if (typeof trackSolid === 'function') trackSolid(drawingLivePreview._baseSolid);
+      }
+      // 刷新树参数
+      drawingLivePreview.featureTree = FeatureTree.createTree(r.base.baseType, r.base.params);
+      r.features.forEach(f => {
+        const node = FeatureTree.addFeature(drawingLivePreview.featureTree, f.type, Object.assign({}, f.params));
+        node.op = f.op;
+        node.label = f.note || node.label;
+      });
+      drawingLivePreview.kind = r.base.baseType;
+      drawingLivePreview.params = r.base.params;
+      const res = rebuildTree(drawingLivePreview, { silent: true, reuse: true });
+      if (!res) {
+        lines.push('三维预览暂不可用（特征求值失败）');
+      } else {
+        const st = Solid.stats(drawingLivePreview.solid);
+        lines.push('三维预览已更新 · ' + st.tri + ' 面 · 体积 ' + Math.round(st.volume) + ' mm³');
+        try { if (mode === 'model') renderer.render(scene, camera); } catch (e) {}
+      }
+    } catch (e) {
+      console.warn('图纸三维预览失败', e);
+      lines.push('三维预览失败：' + (e && e.message ? e.message : e));
+      clearDrawingLivePreview();
     }
     out.textContent = lines.join('\n');
   }
@@ -6378,8 +6485,10 @@
     return { msg, warn, worst };
   }
 
-  /* 一键生成：造基体 + 特征链，加入场景并选中 */
-  function generateFromDrawing() {
+  /* 一键生成 / 更新：造基体 + 特征链；默认替换同源物体 */
+  function generateFromDrawing(opts) {
+    opts = opts || {};
+    const forceNew = !!opts.forceNew;
     const r = DrawingParams.build(drawingForm.template, drawingForm.values);
     if (!r.ok) {
       toast('参数有问题：' + r.errors[0].message);
@@ -6392,21 +6501,49 @@
     const made = Solid.make(r.base.baseType, r.base.params);
     if (!made) { toast('基体造形失败'); clickTone('error'); return null; }
 
-    const rec = {
-      id: uid(), kind: r.base.baseType,
-      name: '图纸建模 · ' + DrawingParams.TEMPLATES[drawingForm.template].name,
-      params: r.base.params,
-      solid: made.solid, _baseSolid: made.solid,
-      mesh: new THREE.Mesh(made.geometry, MAT),
-      visible: true, isResult: false
+    const target = (!forceNew && drawingForm.sourceObjId) ? getObj(drawingForm.sourceObjId) : null;
+    const tplName = DrawingParams.TEMPLATES[drawingForm.template].name;
+    const drawingMeta = {
+      template: drawingForm.template,
+      values: Object.assign({}, drawingForm.values),
+      updatedAt: Date.now()
     };
-    rec.mesh.userData.rec = rec;
-    rec.featureTree = FeatureTree.createTree(r.base.baseType, r.base.params);
 
-    // 特征入树：按 placement 决定位置
+    let rec = target;
+    if (rec) {
+      // 更新此模型：替换几何与特征树，保留 id/名称习惯
+      try {
+        if (typeof releaseObjectSolids === 'function') releaseObjectSolids(rec);
+        if (rec.mesh && rec.mesh.geometry) rec.mesh.geometry.dispose();
+      } catch (e) { console.warn(e); }
+      rec.kind = r.base.baseType;
+      rec.params = r.base.params;
+      rec.solid = made.solid;
+      rec._baseSolid = made.solid;
+      rec.mesh.geometry = made.geometry;
+      rec.mesh.material = MAT;
+      rec.drawingMeta = drawingMeta;
+      if (!String(rec.name || '').includes('图纸建模')) rec.name = '图纸建模 · ' + tplName;
+      rec.featureTree = FeatureTree.createTree(r.base.baseType, r.base.params);
+      rec.treeCache = null;
+      rec.treeSteps = [];
+    } else {
+      rec = {
+        id: uid(), kind: r.base.baseType,
+        name: '图纸建模 · ' + tplName,
+        params: r.base.params,
+        solid: made.solid, _baseSolid: made.solid,
+        mesh: new THREE.Mesh(made.geometry, MAT),
+        visible: true, isResult: false,
+        drawingMeta: drawingMeta
+      };
+      rec.mesh.userData.rec = rec;
+      rec.featureTree = FeatureTree.createTree(r.base.baseType, r.base.params);
+      objects.push(rec);
+      scene.add(rec.mesh);
+    }
+
     r.features.forEach(f => {
-      // 直接用 drawing-params 算好的参数（已含正确的 pos），
-      // 不要再用 placement 覆盖，否则会把已对齐的位置打乱。
       const params = Object.assign({}, f.params);
       const node = FeatureTree.addFeature(rec.featureTree, f.type, params);
       node.op = f.op;
@@ -6414,31 +6551,40 @@
     });
 
     trackSolid(rec._baseSolid);
-    objects.push(rec);
-    scene.add(rec.mesh);
     select(rec.id);
 
     const res = rebuildTree(rec, { silent: true });
     if (!res) {
-      // 生成失败：回滚
-      FeatureTree.removeFeature(rec.featureTree, rec.featureTree.features.slice(-1)[0]?.id);
-      removeObject(rec.id);
+      if (!target) {
+        FeatureTree.removeFeature(rec.featureTree, rec.featureTree.features.slice(-1)[0]?.id);
+        // 新物体失败则移除（静默，避免二次 toast）
+        const i = objects.findIndex(o => o.id === rec.id);
+        if (i >= 0) {
+          scene.remove(rec.mesh);
+          if (rec.mesh.geometry) rec.mesh.geometry.dispose();
+          objects.splice(i, 1);
+        }
+      }
       toast('生成失败：特征结果为空，请检查参数');
       clickTone('error');
       return null;
     }
 
+    drawingForm.sourceObjId = rec.id;
+    clearDrawingLivePreview();
+    syncGenerateButtons();
     pushHistory();
     refreshAll();
     const st = Solid.stats(rec.solid);
     const check = sanityAgainstParams(r, rec.solid);
     const preview = document.getElementById('dpPreview');
+    const verb = target ? '已更新。' : '已生成。';
     if (preview && check.msg) {
       preview.style.color = check.warn ? '#b4523a' : 'var(--ink-2)';
-      preview.textContent = (check.warn ? '请核对：' : '已生成。') + check.msg;
+      preview.textContent = (check.warn ? '请核对：' : verb) + check.msg;
     }
-    toast((check.warn ? '请核对：' : '已生成 ')
-      + DrawingParams.TEMPLATES[drawingForm.template].name
+    toast((check.warn ? '请核对：' : (target ? '已更新 ' : '已生成 '))
+      + tplName
       + ' · ' + st.tri + ' 面 · 体积 ' + Math.round(st.volume) + ' mm³ · '
       + (check.msg || msText(performance.now() - t0)));
     clickTone(check.warn ? 'error' : 'success');
@@ -6525,7 +6671,10 @@
     if (backParams) backParams.onclick = () => showDpStep(2);
 
     const gen = document.getElementById('dpGenerate');
-    if (gen) gen.onclick = generateFromDrawing;
+    if (gen) gen.onclick = () => generateFromDrawing({ forceNew: false });
+    const genNew = document.getElementById('dpGenerateNew');
+    if (genNew) genNew.onclick = () => generateFromDrawing({ forceNew: true });
+    syncGenerateButtons();
 
     const reset = document.getElementById('dpReset');
     if (reset) reset.onclick = () => {
