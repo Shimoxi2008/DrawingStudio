@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  const state = { result: null, busy: false, bound: false };
+  const state = { result: null, busy: false, bound: false, imageUrl: null, selectedDim: -1 };
   const $ = id => document.getElementById(id);
   const text = (id, value) => { const el = $(id); if (el) el.textContent = value; };
   const show = (id, visible) => { const el = $(id); if (el) el.style.display = visible ? 'block' : 'none'; };
@@ -118,37 +118,160 @@
     });
   }
 
+  function paramOptionsHtml(selected) {
+    const specs = (root.DrawingParams && root.DrawingParams.SPECS) || {};
+    const keys = Object.keys(specs);
+    let html = '<option value="">（未归属）</option>';
+    keys.forEach(k => {
+      const lab = specs[k].label || k;
+      html += '<option value="' + escapeHtml(k) + '"' + (selected === k ? ' selected' : '') + '>'
+        + escapeHtml(lab) + '</option>';
+    });
+    return html;
+  }
+
+  function syncParamsFromDims(result) {
+    if (!result) return;
+    const params = {};
+    (result.dims || []).forEach(d => {
+      if (!d.param) return;
+      const n = Number(d.value);
+      if (Number.isFinite(n)) params[d.param] = n;
+    });
+    result.params = params;
+  }
+
+  function paintHighlight(index) {
+    const canvas = $("aiHighlight");
+    const wrap = $("aiHighlightWrap");
+    if (!canvas || !wrap) return;
+    if (!state.imageUrl) {
+      wrap.style.display = "none";
+      return;
+    }
+    wrap.style.display = "block";
+    const img = new Image();
+    img.onload = () => {
+      const maxW = Math.min(420, (wrap.clientWidth || 320));
+      const scale = Math.min(1, maxW / img.naturalWidth, 180 / img.naturalHeight);
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const dim = state.result && state.result.dims && state.result.dims[index];
+      if (!dim || !dim.bbox) return;
+      const b = dim.bbox;
+      let x, y, bw, bh;
+      if (Array.isArray(b) && b.length >= 4) {
+        x = Number(b[0]); y = Number(b[1]);
+        if (Number(b[2]) > x && Number(b[3]) > y && !(Number(b[2]) <= 1 && Number(b[3]) <= 1 && x <= 1)) {
+          bw = Number(b[2]) - x; bh = Number(b[3]) - y;
+        } else {
+          bw = Number(b[2]); bh = Number(b[3]);
+        }
+      } else if (b && typeof b === "object") {
+        x = Number(b.x); y = Number(b.y);
+        bw = Number(b.w != null ? b.w : b.width);
+        bh = Number(b.h != null ? b.h : b.height);
+      }
+      if (![x, y, bw, bh].every(Number.isFinite)) return;
+      const norm = Math.max(Math.abs(x), Math.abs(y), Math.abs(bw), Math.abs(bh)) <= 1.5;
+      if (norm) {
+        x *= img.naturalWidth; y *= img.naturalHeight;
+        bw *= img.naturalWidth; bh *= img.naturalHeight;
+      }
+      ctx.save();
+      ctx.strokeStyle = "#ff6b3d";
+      ctx.lineWidth = 2;
+      ctx.fillStyle = "rgba(255,107,61,.18)";
+      ctx.strokeRect(x * scale, y * scale, bw * scale, bh * scale);
+      ctx.fillRect(x * scale, y * scale, bw * scale, bh * scale);
+      ctx.restore();
+    };
+    img.src = state.imageUrl;
+  }
+
   function renderResult(result) {
-    const host = $('aiResult');
+    const host = $("aiResult");
     if (!host) return;
-    const dims = result.dims;
-    const params = Object.keys(result.params);
-    let html = '';
+    const dims = result.dims || [];
+    let html = "";
     if (result.suggestedTemplate) {
       const template = root.DrawingParams && root.DrawingParams.TEMPLATES[result.suggestedTemplate];
-      html += '<div style="margin-bottom:6px">建议模板：<strong>'
-        + escapeHtml(template ? template.name : result.suggestedTemplate) + '</strong></div>';
+      html += '<div class="hint" style="margin-bottom:6px">建议模板：'
+        + escapeHtml(template ? template.name : result.suggestedTemplate) + "</div>";
     }
-    if (!dims.length) html += '<div class="hint">没有读到明确标注；请换清晰图片，或继续手工填参。</div>';
-    html += dims.map(d => {
-      const low = d.confidence < 0.75;
-      const pct = Math.round(d.confidence * 100);
-      return '<div style="display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line-2)">'
-        + '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis" title="' + escapeHtml(d.kind) + '">'
-        + escapeHtml(d.text || (d.value == null ? '未读值' : d.value + ' ' + d.unit)) + '</span>'
-        + '<span style="white-space:nowrap;color:' + (low ? '#b4523a' : 'var(--ink-3)') + '">'
-        + pct + '%' + (low ? ' · 需确认' : '') + '</span></div>';
-    }).join('');
-    if (params.length) {
-      html += '<div class="hint" style="margin-top:6px">可填入 ' + params.length + ' 项：'
-        + params.map(k => {
-          const spec = root.DrawingParams && root.DrawingParams.SPECS[k];
-          return escapeHtml((spec ? spec.label : k) + ' = ' + result.params[k] + ' mm');
-        }).join('；') + '</div>';
+    if (!dims.length) {
+      html += '<div class="hint">没有读到明确标注；请换清晰图片，或继续手工填参。</div>';
+    } else {
+      html += '<table style="width:100%;border-collapse:collapse;font-size:11px">'
+        + '<thead><tr style="text-align:left;color:var(--ink-3)">'
+        + '<th style="padding:3px 4px;font-weight:500">原文</th>'
+        + '<th style="padding:3px 4px;font-weight:500">数值</th>'
+        + '<th style="padding:3px 4px;font-weight:500">置信</th>'
+        + '<th style="padding:3px 4px;font-weight:500">归属参数</th>'
+        + "</tr></thead><tbody>";
+      dims.forEach((d, i) => {
+        const low = d.confidence < 0.75;
+        const pct = Math.round(d.confidence * 100);
+        const sel = state.selectedDim === i;
+        html += '<tr class="ai-dim-row" data-idx="' + i + '" style="cursor:pointer;background:'
+          + (sel ? "rgba(44,100,72,.12)" : "transparent") + '">'
+          + '<td style="padding:4px;border-top:1px solid var(--line-2);max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'
+          + escapeHtml(d.text || "") + '">' + escapeHtml(d.text || (d.value == null ? "未读值" : String(d.value))) + "</td>"
+          + '<td style="padding:4px;border-top:1px solid var(--line-2)">'
+          + '<input type="number" data-ai-val="' + i + '" value="' + (d.value == null ? "" : d.value)
+          + '" step="0.1" style="width:64px;font-size:11px;padding:2px 4px"></td>'
+          + '<td style="padding:4px;border-top:1px solid var(--line-2);color:'
+          + (low ? "#b4523a" : "var(--ink-2)") + '">' + pct + "%</td>"
+          + '<td style="padding:4px;border-top:1px solid var(--line-2)">'
+          + '<select data-ai-param="' + i + '" style="max-width:110px;font-size:10.5px">'
+          + paramOptionsHtml(d.param || "") + "</select></td>"
+          + "</tr>";
+      });
+      html += "</tbody></table>";
+      html += '<div class="hint" style="margin-top:5px">点某一行可在上方原图高亮对应位置（有 bbox 时）。改数值或归属后点「填入参数」。</div>';
     }
     host.innerHTML = html;
-    const apply = $('aiApply');
-    if (apply) apply.disabled = !params.length;
+    syncParamsFromDims(result);
+    const apply = $("aiApply");
+    if (apply) apply.disabled = !Object.keys(result.params || {}).length && !dims.length;
+
+    host.querySelectorAll(".ai-dim-row").forEach(row => {
+      row.addEventListener("click", ev => {
+        if (ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT")) return;
+        const idx = parseInt(row.dataset.idx, 10);
+        state.selectedDim = idx;
+        renderResult(state.result);
+        paintHighlight(idx);
+      });
+    });
+    host.querySelectorAll("input[data-ai-val]").forEach(inp => {
+      inp.addEventListener("change", () => {
+        const i = parseInt(inp.dataset.aiVal, 10);
+        const n = parseFloat(inp.value);
+        if (state.result && state.result.dims[i]) {
+          state.result.dims[i].value = Number.isFinite(n) ? n : null;
+          syncParamsFromDims(state.result);
+          if (apply) apply.disabled = !Object.keys(state.result.params).length;
+        }
+      });
+    });
+    host.querySelectorAll("select[data-ai-param]").forEach(sel => {
+      sel.addEventListener("change", () => {
+        const i = parseInt(sel.dataset.aiParam, 10);
+        if (state.result && state.result.dims[i]) {
+          state.result.dims[i].param = sel.value || "";
+          syncParamsFromDims(state.result);
+          if (apply) apply.disabled = !Object.keys(state.result.params).length;
+        }
+      });
+    });
+    if (state.selectedDim >= 0) paintHighlight(state.selectedDim);
+    else if (state.imageUrl) paintHighlight(-1);
   }
 
   async function recognize(file) {
@@ -170,6 +293,7 @@
     }
     state.busy = true;
     state.result = null;
+    state.selectedDim = -1;
     show('aiPanel', true);
     const button = $('dpAiRead');
     if (button) { button.disabled = true; button.textContent = '识别中…'; }
@@ -178,6 +302,7 @@
     text('aiStatus', '正在上传所选图纸并由 qwen-vl-max 读取标注，请勿重复点击…');
     try {
       const imageBase64 = await readFile(file);
+      state.imageUrl = typeof imageBase64 === 'string' ? imageBase64 : null;
       const response = await root.desktop.readDrawing({ imageBase64 });
       if (!response || !response.ok) {
         text('aiStatus', errorMessage(response));
@@ -236,6 +361,8 @@
     recognize,
     applyResult,
     current: () => state.result,
+    highlightDim: paintHighlight,
+    imageUrl: () => state.imageUrl,
     bind
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
