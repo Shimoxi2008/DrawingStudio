@@ -729,6 +729,10 @@
               <button class="btn" id="aiClose" style="padding:1px 6px;font-size:10.5px">关闭</button>
             </div>
             <div id="aiStatus" class="hint" role="status" style="margin-bottom:6px;font-size:10.5px;line-height:1.5">选择一张清晰的图纸图片</div>
+            <div id="aiHighlightWrap" style="display:none;position:relative;margin-bottom:6px;border:1px solid var(--line-2);border-radius:6px;overflow:hidden;background:#111">
+              <canvas id="aiHighlight" style="display:block;width:100%;max-height:180px"></canvas>
+              <div class="hint" style="position:absolute;left:6px;bottom:4px;color:#fff;background:rgba(0,0,0,.45);padding:1px 6px;border-radius:4px;font-size:10px">点对照表行可高亮原图位置</div>
+            </div>
             <div id="aiResult" style="max-height:240px;overflow-y:auto;font-size:11px"></div>
             <button class="btn primary" id="aiApply" style="width:100%;margin-top:7px;font-size:11.5px" disabled>填入参数</button>
             <div class="hint" style="margin-top:5px;font-size:10px;line-height:1.5">只读取图上明确标注，不猜缺失尺寸；低置信项请先人工核对。</div>
@@ -768,9 +772,11 @@
         <div id="dpStep3" style="display:none">
           <div class="hint" style="margin:0 0 6px;font-size:10.5px;line-height:1.5">外形按长 X × 宽 Z × 高 Y。和参数一致后再生成。</div>
           <pre id="dpPreview" style="margin:0 0 6px;padding:6px 8px;background:#f6f8f6;border:1px solid var(--line-2);border-radius:6px;font-size:10.5px;line-height:1.5;color:var(--ink-2);white-space:pre-wrap;min-height:48px">—</pre>
-          <div style="display:flex;gap:5px">
+          <div class="hint" id="dpLiveHint" style="margin:0 0 6px;font-size:10px;color:var(--ink-3)">改参数时画布上会显示半透明三维预览。</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
             <button class="btn" id="dpBackParams" type="button">返回改参数</button>
-            <button class="btn primary" id="dpGenerate" type="button" style="flex:1">生成模型</button>
+            <button class="btn primary" id="dpGenerate" type="button" style="flex:1">更新此模型</button>
+            <button class="btn" id="dpGenerateNew" type="button" style="flex:1">另存为新物体</button>
           </div>
         </div>
       </section>
