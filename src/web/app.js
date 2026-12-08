@@ -4728,14 +4728,20 @@
   function featureSummary(type, p) {
     p = p || {};
     const n = function (v) { return Number.isFinite(v) ? Math.round(v * 100) / 100 : '—'; };
+    const edgeTag = function () {
+      const e = p.edge ? String(p.edge) : '';
+      return e && e !== 'vertical' ? (' · ' + e) : '';
+    };
     switch (type) {
-      case 'hole': return 'ø' + n(p.dia) + ' 深 ' + n(p.depth);
-      case 'counterbore': return 'ø' + n(p.dia) + ' / 沉头 ø' + n(p.headDia) + '×' + n(p.headDepth);
-      case 'countersinkCyl': return 'ø' + n(p.dia) + ' / 沉孔 ø' + n(p.headDia) + '×' + n(p.headDepth);
+      case 'hole': return 'ø' + n(p.dia) + ' 深 ' + n(p.depth) + (p.blind || p.through === false ? '（盲）' : '');
+      case 'blindHole': return 'ø' + n(p.dia) + ' 深 ' + n(p.depth) + '（盲孔）';
+      case 'counterbore': return 'ø' + n(p.dia) + ' / 沉头 ø' + n(p.headDia) + '×' + n(p.headDepth) + (p.blind || p.through === false ? '（盲）' : '');
+      case 'countersinkCyl': return 'ø' + n(p.dia) + ' / 沉孔 ø' + n(p.headDia) + '×' + n(p.headDepth) + (p.blind || p.through === false ? '（盲）' : '');
+      case 'countersink': return 'ø' + n(p.dia) + ' / 锥头 ø' + n(p.headDia) + ' ∠' + n(p.angle || 90) + (p.blind || p.through === false ? '（盲）' : '');
       case 'keyway': return n(p.len) + '×' + n(p.width) + '×' + n(p.depth);
       case 'step': return n(p.len) + '×' + n(p.width) + '×' + n(p.depth);
-      case 'chamfer': return 'C' + n(p.size) + ' × 长' + n(p.length);
-      case 'fillet': return 'R' + n(p.radius) + ' × 长' + n(p.length);
+      case 'chamfer': return 'C' + n(p.size) + (Number.isFinite(p.length) ? (' × 长' + n(p.length)) : '') + edgeTag();
+      case 'fillet': return 'R' + n(p.radius != null ? p.radius : p.r) + (Number.isFinite(p.length) ? (' × 长' + n(p.length)) : '') + edgeTag();
       case 'rib': return n(p.len) + '×' + n(p.h) + '×' + n(p.thickness);
       case 'boss': return 'ø' + n(p.dia) + ' × 高' + n(p.h);
       case 'frustum': return 'ø' + n(p.bottomDia) + ' → ø' + n(p.topDia) + ' × 高' + n(p.h);
@@ -6751,7 +6757,7 @@
     let warn = m.x > e.x + tol || m.x < e.x - (slack.x || 0) - tol
       || m.y > e.y + tol || m.y < e.y - (slack.y || 0) - tol
       || m.z > e.z + tol || m.z < e.z - (slack.z || 0) - tol;
-    const holes = built.features.filter(f => f.type === 'hole' || f.type === 'countersinkCyl' || f.type === 'counterbore').length;
+    const holes = built.features.filter(f => f.type === 'hole' || f.type === 'blindHole' || f.type === 'countersinkCyl' || f.type === 'counterbore' || f.type === 'countersink').length;
     const expect = built.meta.holes;
     if (expect != null && holes !== expect) warn = true;
     let genus = null;

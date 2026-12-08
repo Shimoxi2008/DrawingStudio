@@ -1,3 +1,11 @@
+## 2026-12-08 — batch 4：圆角倒角近似内核、盲孔沉头语义
+
+- **圆角/倒角内核**：`feature-compose` 的 `{r,edge}` / `{size,edge}` 映射到 `Solid` 的 `{radius,length}` / `{size,length}`；`edge=vertical` 竖棱方减圆/楔形，`edge=top|bottom` 用环带减锥台（倒角）或 r×r 环带减 1/4 圆环 revolve（圆角，失败则锥台近似）。非真实边拓扑，仅顶/底外缘与竖棱样例。
+- **盲孔**：compose 输出 `type: blindHole`；`applyFeature` 对 `blind`/`through:false`/`blindHole` 不再自动加长打穿；特征树/摘要显示「盲孔」与深度。
+- **沉头**：counterbore 阶梯孔保持；新增 `countersink` 锥形沉头（角度默认 90°）可用建模；盲沉头时 through/blind 与文案一致。
+- **通用链校验**：compose/buildGeneric 补 `envelope` + `holes`，生成后 mm verify 对通用特征组合更稳；样例支架加入顶倒角、底座顶圆角与侧面盲孔。
+- **仍限制**：无真实 B-rep 边圆角；任意边选择/多棱批量未做；锥形沉头无完整标准沉头族参数表。
+
 ## 2026-12-08 — batch 3：通用特征组合与约束
 
 - 新增「通用特征组合」模板与 `feature-compose.js`：可声明基体/凸台/孔/盲孔/沉头孔/槽/圆角等特征链，不必硬套固定模板；含多特征支架样例

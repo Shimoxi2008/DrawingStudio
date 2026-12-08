@@ -3,7 +3,7 @@
 
    节点形状：
      { id, type, label, params, enabled, error }
-     type: 'base' | 'hole' | 'counterbore' | 'countersinkCyl' | 'keyway'
+     type: 'base' | 'hole' | 'blindHole' | 'counterbore' | 'countersinkCyl' | 'countersink' | 'keyway'
            'step' | 'chamfer' | 'fillet' | 'rib' | 'cut' | 'mirror' | 'mirrorBody'
      base 之外都用「输入 = 上一步输出」的线性链；
      'mirrorBody' 是独立镜像体（并到结果上），因此需要一个 op。
@@ -46,6 +46,7 @@
     blindHole: '盲孔',
     counterbore: '沉头孔',
     countersinkCyl: '沉孔',
+    countersink: '锥形沉头',
     keyway: '键槽',
     step: '台阶',
     chamfer: '倒角',
@@ -64,6 +65,7 @@
     blindHole: 'subtract',
     counterbore: 'subtract',
     countersinkCyl: 'subtract',
+    countersink: 'subtract',
     keyway: 'subtract',
     step: 'subtract',
     chamfer: 'subtract',

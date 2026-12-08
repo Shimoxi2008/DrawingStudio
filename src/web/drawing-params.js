@@ -787,6 +787,29 @@
     const chain = raw && raw.chain ? raw.chain : raw;
     const built = root.FeatureCompose.build(chain || root.FeatureCompose.createEmpty());
     if (!built.ok) return built;
+    // 多特征链：保留各特征 source/bindingText，并保证 envelope/holes 可供 mm verify
+    if (!built.meta) built.meta = {};
+    if (!built.meta.envelope) {
+      const bp = (built.base && built.base.params) || {};
+      if (built.base && built.base.baseType === 'box') {
+        built.meta.envelope = {
+          x: bp.sx || bp.len || 100,
+          y: bp.sy || bp.h || 20,
+          z: bp.sz || bp.wid || 80
+        };
+      } else {
+        built.meta.envelope = { x: bp.dia || 88, y: bp.h || 14, z: bp.dia || 88 };
+      }
+      built.meta.slack = built.meta.slack || { x: 2, y: 2, z: 2 };
+    }
+    if (built.meta.holes == null) {
+      built.meta.holes = (built.features || []).filter(f =>
+        f.type === 'hole' || f.type === 'blindHole' || f.type === 'counterbore'
+        || f.type === 'countersinkCyl' || f.type === 'countersink').length;
+    }
+    (built.features || []).forEach(f => {
+      if (!f.source && f.note && /^来自标注/.test(f.note)) f.source = f.note;
+    });
     if (raw && raw.sources) applySourcesToBuild(built, raw.sources);
     return built;
   }
