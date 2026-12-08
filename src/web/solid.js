@@ -81,6 +81,15 @@
     return solid.transform(mat4ToArray(UP_FIX));
   }
 
+  /* 孔类工具体在 toYUp 之后轴线沿 Y。绕原点转到 X 或 Z，再由调用方平移到 pos。
+     x：水平，沿长度；z：水平，沿宽度；y 或缺省：竖直。 */
+  function orientHoleAxis(tool, axis) {
+    const a = String(axis || 'y').toLowerCase();
+    if (a === 'x') return tool.transform(mat4ToArray(new THREE.Matrix4().makeRotationZ(-Math.PI / 2)));
+    if (a === 'z') return tool.transform(mat4ToArray(new THREE.Matrix4().makeRotationX(Math.PI / 2)));
+    return tool;
+  }
+
   const Solid = {
     ready: false,
     error: null,
@@ -309,6 +318,9 @@
       // 工具体在 manifold 的 Z-up 空间里构造（高度沿 Z，与 make() 一致），
       // 这里统一转成 Y-up 世界坐标，再平移到 pos —— 与 make() 的处理完全相同。
       tool = toYUp(tool);
+      if (kind === 'hole' || kind === 'counterbore' || kind === 'countersinkCyl') {
+        tool = orientHoleAxis(tool, p.axis);
+      }
       tool = tool.translate([pos[0], pos[1], pos[2]]);
       return tool;
     },
@@ -329,19 +341,33 @@
       // 相对定位：默认把特征贴到包围盒的对应位置
       if (params.relative !== false) {
         if (kind === 'hole' || kind === 'counterbore' || kind === 'countersinkCyl') {
-          if (!Number.isFinite(pos[0])) pos[0] = cen[0];
-          if (!Number.isFinite(pos[2])) pos[2] = cen[2];
-          // 没给 pos、或给了 pos 但 Y 留空：从顶面往下钻。
-          // 工具体以 pos 为中心，因此深度定下来后要把中心下移 depth/2，
-          // 否则孔会从顶面往下只切一半，甚至整个浮在零件上方。
-          const fromTop = params.posExplicit ? !Number.isFinite(pos[1]) : true;
-          if (fromTop) {
-            params.depth = Math.max(params.depth || 0, size[1] + 4);
-            pos[1] = bb.max[1] - params.depth / 2;
+          const axis = String(params.axis || 'y').toLowerCase();
+          params.axis = axis === 'x' || axis === 'z' ? axis : 'y';
+          if (params.axis === 'y') {
+            if (!Number.isFinite(pos[0])) pos[0] = cen[0];
+            if (!Number.isFinite(pos[2])) pos[2] = cen[2];
+            // 没给 pos、或给了 pos 但 Y 留空：从顶面往下钻。
+            // 工具体以 pos 为中心，因此深度定下来后要把中心下移 depth/2，
+            // 否则孔会从顶面往下只切一半，甚至整个浮在零件上方。
+            const fromTop = params.posExplicit ? !Number.isFinite(pos[1]) : true;
+            if (fromTop) {
+              params.depth = Math.max(params.depth || 0, size[1] + 4);
+              pos[1] = bb.max[1] - params.depth / 2;
+            } else {
+              // 显式给了中心：位置不动，只保证深度足以穿透零件
+              const need = (bb.max[1] - pos[1]) * 2 + size[1] + 4;
+              params.depth = Math.max(params.depth || 0, need);
+            }
           } else {
-            // 显式给了中心：位置不动，只保证深度足以穿透零件
-            const need = (bb.max[1] - pos[1]) * 2 + size[1] + 4;
-            params.depth = Math.max(params.depth || 0, need);
+            // 水平孔：沿 X 或 Z 钻通，不要再按竖直孔去加长 Y 向深度。
+            const ax = params.axis === 'x' ? 0 : 2;
+            [0, 1, 2].forEach(i => { if (!Number.isFinite(pos[i])) pos[i] = cen[i]; });
+            if (!params.posExplicit) {
+              params.depth = Math.max(params.depth || 0, size[ax] + 4);
+              pos[ax] = bb.max[ax] - params.depth / 2;
+            } else {
+              params.depth = Math.max(params.depth || 0, size[ax] + 4);
+            }
           }
         } else if (kind === 'keyway') {
           if (!params.posExplicit) {

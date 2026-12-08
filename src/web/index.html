@@ -223,10 +223,19 @@
   .toast.on{opacity:1}
 
   /* ---------- 由视图建形 ---------- */
-  .fromWrap{flex:1;display:flex;gap:12px;margin:0 18px 14px;min-height:0}
+  .fromWrap{flex:1;display:flex;gap:12px;margin:0 18px 14px;min-height:0;position:relative}
   .drawcol{flex:0 0 300px;display:flex;flex-direction:column;gap:8px}
   .dbox{flex:1;position:relative;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:crosshair}
   .dbox svg{position:absolute;inset:0;width:100%;height:100%}
+  #dxfConfirmBar{position:absolute;top:8px;left:8px;right:8px;z-index:6;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;box-shadow:var(--sh-2);font-size:12px;line-height:1.55;color:var(--ink-2)}
+  .dp-steps{display:flex;gap:4px;margin:0 0 8px}
+  .dp-steps button{flex:1;font-size:10.5px;padding:4px 2px;border:1px solid var(--line-2);background:#f4f6f2;border-radius:5px;color:var(--ink-2);cursor:pointer}
+  .dp-steps button.on{background:#2f6a4f;color:#fff;border-color:#2f6a4f}
+  .dp-fold{border:1px solid var(--line-2);border-radius:6px;margin-bottom:6px;background:#fbfcfa}
+  .dp-fold > .dp-hd{width:100%;text-align:left;background:transparent;border:0;padding:5px 8px;font-size:11.5px;color:var(--ink);cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+  .dp-fold.collapsed > .dp-body{display:none}
+  .dp-fold .dp-body{padding:2px 8px 6px}
+  .dp-note{font-size:10px;color:var(--ink-3);margin:0 0 4px;line-height:1.45}
   .dbox .cap{position:absolute;top:6px;left:9px;font-size:11px;color:var(--ink-3)}
   .dbox .clr{position:absolute;top:4px;right:6px;font-size:11px;color:var(--ink-3);cursor:pointer;padding:2px 5px;border-radius:4px;background:#fff}
   .dbox .clr:hover{color:var(--orange)}
@@ -651,6 +660,14 @@
         <label style="width:34px" id="ftlDepth">深</label>
         <input type="number" id="ftDepth" value="60" step="1" min="0.5" title="特征深度">
       </div>
+      <div class="row" data-ftrow="axis" style="gap:5px">
+        <label style="width:40px">轴向</label>
+        <select id="ftAxis" style="flex:1" title="孔的钻入方向。侧面孔选 X 或 Z，竖直孔选 Y">
+          <option value="y">Y 竖直</option>
+          <option value="x">X 水平</option>
+          <option value="z">Z 水平</option>
+        </select>
+      </div>
       <div class="row" data-ftrow="head" style="gap:5px">
         <label style="width:40px" id="ftlHeadDia">沉径</label>
         <input type="number" id="ftHeadDia" value="22" step="0.5" min="0.5" title="沉头/沉孔直径">
@@ -686,53 +703,75 @@
       <pre id="featureIO" style="margin:0;padding:6px 8px;background:#f6f8f6;border:1px solid var(--line-2);border-radius:6px;font-size:10.5px;line-height:1.5;color:var(--ink-2);white-space:pre-wrap;max-height:110px;overflow:auto"></pre>
     </section>
 
-      <!-- 从图纸参数建模 -->
+      <!-- 从图纸参数建模：读标注 → 核对参数 → 预览后生成 -->
       <section class="sec" id="secDrawing">
         <h4><span class="n">7</span>从图纸参数建模</h4>
-        <div class="row" style="gap:6px;margin-bottom:6px">
-          <label style="width:44px;font-size:11.5px">模板</label>
-          <select id="dpTemplate" style="flex:1;font-size:11.5px"></select>
+        <div class="dp-steps" id="dpSteps">
+          <button type="button" data-dp-step="1">1 读标注</button>
+          <button type="button" data-dp-step="2">2 核对参数</button>
+          <button type="button" data-dp-step="3">3 预览生成</button>
         </div>
-        <div class="hint" id="dpDesc" style="margin:0 0 8px;font-size:10.5px">把图纸上的尺寸标注填进去，点生成就能得到精确几何</div>
-        <div id="dpForm" style="padding-right:2px"></div>
-        <pre id="dpPreview" style="margin:6px 0;padding:6px 8px;background:#f6f8f6;border:1px solid var(--line-2);border-radius:6px;font-size:10.5px;line-height:1.5;color:var(--ink-2);white-space:pre-wrap;min-height:32px">—</pre>
-        <div style="display:flex;gap:5px;margin-bottom:6px;position:sticky;bottom:0;z-index:2;background:var(--panel);padding:6px 0;box-shadow:0 -1px 0 var(--line-2)">
-          <button class="btn primary" id="dpGenerate" style="flex:1">生成模型</button>
-          <button class="btn" id="dpReset">重置</button>
-        </div>
-        <div style="display:flex;gap:5px;margin-bottom:6px">
-          <button class="btn" id="dpSmartScan" style="flex:1;font-size:11.5px">智能识别标注</button>
-          <button class="btn" id="dpPickOnImage" style="flex:1;font-size:11.5px" title="打开图纸，在标注位置点选，软件按附近特征判定参数">在图纸上点选</button>
-        </div>
-        <div style="display:flex;gap:5px;margin-bottom:6px">
-          <button class="btn" id="dpAiRead" style="flex:1;font-size:11.5px" title="上传图纸图片，由千问 VL 读取明确标注的尺寸">识别图纸</button>
-          <button class="btn" id="dpAiKey" style="font-size:11.5px" title="设置本机加密保存的 DashScope API Key">设置密钥</button>
-          <input type="file" id="dpAiFile" accept="image/png,image/jpeg,image/webp" hidden>
-        </div>
-        <div id="aiPanel" style="display:none;border:1px solid var(--line-2);border-radius:8px;padding:8px;margin-bottom:6px;background:var(--panel,#fbfcfa)">
-          <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
-            <strong style="font-size:11.5px;flex:1">千问 VL 识别结果</strong>
-            <button class="btn" id="aiClose" style="padding:1px 6px;font-size:10.5px">关闭</button>
+
+        <div id="dpStep1">
+          <div class="hint" style="margin:0 0 8px;font-size:10.5px;line-height:1.5">先把图上的标注读进来，再去核对参数。也可以跳过，直接填数字。</div>
+          <div style="display:flex;gap:5px;margin-bottom:6px">
+            <button class="btn" id="dpSmartScan" style="flex:1;font-size:11.5px">智能识别标注</button>
+            <button class="btn" id="dpPickOnImage" style="flex:1;font-size:11.5px" title="打开图纸，在标注位置点选，软件按附近特征判定参数">在图纸上点选</button>
           </div>
-          <div id="aiStatus" class="hint" role="status" style="margin-bottom:6px;font-size:10.5px;line-height:1.5">选择一张清晰的图纸图片</div>
-          <div id="aiResult" style="max-height:240px;overflow-y:auto;font-size:11px"></div>
-          <button class="btn primary" id="aiApply" style="width:100%;margin-top:7px;font-size:11.5px" disabled>填入参数</button>
-          <div class="hint" style="margin-top:5px;font-size:10px;line-height:1.5">只读取图上明确标注，不猜缺失尺寸；低置信项请先人工核对。</div>
+          <div style="display:flex;gap:5px;margin-bottom:6px">
+            <button class="btn" id="dpAiRead" style="flex:1;font-size:11.5px" title="上传图纸图片，由千问 VL 读取明确标注的尺寸">识别图纸</button>
+            <button class="btn" id="dpAiKey" style="font-size:11.5px" title="设置本机加密保存的 DashScope API Key">设置密钥</button>
+            <input type="file" id="dpAiFile" accept="image/png,image/jpeg,image/webp" hidden>
+          </div>
+          <div id="aiPanel" style="display:none;border:1px solid var(--line-2);border-radius:8px;padding:8px;margin-bottom:6px;background:var(--panel,#fbfcfa)">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+              <strong style="font-size:11.5px;flex:1">千问 VL 识别结果</strong>
+              <button class="btn" id="aiClose" style="padding:1px 6px;font-size:10.5px">关闭</button>
+            </div>
+            <div id="aiStatus" class="hint" role="status" style="margin-bottom:6px;font-size:10.5px;line-height:1.5">选择一张清晰的图纸图片</div>
+            <div id="aiResult" style="max-height:240px;overflow-y:auto;font-size:11px"></div>
+            <button class="btn primary" id="aiApply" style="width:100%;margin-top:7px;font-size:11.5px" disabled>填入参数</button>
+            <div class="hint" style="margin-top:5px;font-size:10px;line-height:1.5">只读取图上明确标注，不猜缺失尺寸；低置信项请先人工核对。</div>
+          </div>
+          <div id="nsPanel" style="display:none;border:1px solid var(--line-2);border-radius:8px;padding:8px;margin-bottom:6px;background:#fbfcfa">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+              <span style="font-size:11px;color:var(--ink-2);flex:1">粘贴图上全部标注</span>
+              <button class="btn" id="nsSample" style="padding:1px 6px;font-size:10.5px">示例</button>
+              <button class="btn" id="nsClose" style="padding:1px 6px;font-size:10.5px">关闭</button>
+            </div>
+            <textarea id="nsInput" rows="3" placeholder="ø80 ø52 ø38 ø30 ø20 ø14 2×ø12 R15 R16 14 21 30 44 65"
+              style="width:100%;font-size:11.5px;font-family:inherit;padding:5px 7px;border:1px solid var(--line-2);border-radius:6px;resize:vertical;outline:none"></textarea>
+            <div style="display:flex;gap:5px;margin-top:5px">
+              <button class="btn primary" id="nsRun" style="flex:1;font-size:11.5px">识别</button>
+              <button class="btn" id="nsApply" style="flex:1;font-size:11.5px" disabled>填入所选</button>
+            </div>
+            <div class="hint" style="margin-top:4px;font-size:10px;line-height:1.5">支持 ø 直径 / R 半径 / 2×ø 计数孔 / 纯数字。两个不同的 R 会分成左右耳。填 0 表示不做该特征。</div>
+            <div id="nsResult" style="margin-top:6px;max-height:320px;overflow-y:auto"></div>
+          </div>
+          <button class="btn primary" id="dpToParams" type="button" style="width:100%">下一步：核对参数</button>
         </div>
-        <div id="nsPanel" style="display:none;border:1px solid var(--line-2);border-radius:8px;padding:8px;margin-bottom:6px;background:#fbfcfa">
-          <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
-            <span style="font-size:11px;color:var(--ink-2);flex:1">粘贴图上全部标注</span>
-            <button class="btn" id="nsSample" style="padding:1px 6px;font-size:10.5px">示例</button>
-            <button class="btn" id="nsClose" style="padding:1px 6px;font-size:10.5px">关闭</button>
+
+        <div id="dpStep2" style="display:none">
+          <div class="row" style="gap:6px;margin-bottom:6px">
+            <label style="width:44px;font-size:11.5px">模板</label>
+            <select id="dpTemplate" style="flex:1;font-size:11.5px"></select>
           </div>
-          <textarea id="nsInput" rows="3" placeholder="ø80 ø52 ø38 ø30 ø20 ø14 2×ø12 R15 14 21 30 44 16 10 35 65"
-            style="width:100%;font-size:11.5px;font-family:inherit;padding:5px 7px;border:1px solid var(--line-2);border-radius:6px;resize:vertical;outline:none"></textarea>
-          <div style="display:flex;gap:5px;margin-top:5px">
-            <button class="btn primary" id="nsRun" style="flex:1;font-size:11.5px">识别</button>
-            <button class="btn" id="nsApply" style="flex:1;font-size:11.5px" disabled>填入所选</button>
+          <div class="hint" id="dpDesc" style="margin:0 0 8px;font-size:10.5px">按底座、立柱、顶套、孔、槽分组。填 0 表示不做这个特征。</div>
+          <div id="dpForm" style="padding-right:2px"></div>
+          <div style="display:flex;gap:5px;margin-top:4px">
+            <button class="btn" id="dpBackNotes" type="button">上一步</button>
+            <button class="btn" id="dpReset" type="button">重置</button>
+            <button class="btn primary" id="dpToPreview" type="button" style="flex:1">下一步：预览</button>
           </div>
-          <div class="hint" style="margin-top:4px;font-size:10px;line-height:1.5">支持 ø 直径 / R 半径 / 2×ø 计数孔 / 纯数字。纯数字无法确定归属，会给出低置信候选。</div>
-          <div id="nsResult" style="margin-top:6px;max-height:320px;overflow-y:auto"></div>
+        </div>
+
+        <div id="dpStep3" style="display:none">
+          <div class="hint" style="margin:0 0 6px;font-size:10.5px;line-height:1.5">外形按长 X × 宽 Z × 高 Y。和参数一致后再生成。</div>
+          <pre id="dpPreview" style="margin:0 0 6px;padding:6px 8px;background:#f6f8f6;border:1px solid var(--line-2);border-radius:6px;font-size:10.5px;line-height:1.5;color:var(--ink-2);white-space:pre-wrap;min-height:48px">—</pre>
+          <div style="display:flex;gap:5px">
+            <button class="btn" id="dpBackParams" type="button">返回改参数</button>
+            <button class="btn primary" id="dpGenerate" type="button" style="flex:1">生成模型</button>
+          </div>
         </div>
       </section>
 

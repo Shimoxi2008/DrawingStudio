@@ -76,7 +76,8 @@
     { key: 'lugDia', accepts: ['dia', 'countedDia'], weight: 55, note: '支耳直径' },
     { key: 'sideHoleDia', accepts: ['dia', 'countedDia'], weight: 50, note: '侧孔' },
     { key: 'baseHoleDia', accepts: ['countedDia', 'dia'], weight: 60, note: '底座孔' },
-    { key: 'earRadius', accepts: ['radius'], weight: 95, note: '圆角半径' },
+    { key: 'earRadius', accepts: ['radius'], weight: 95, note: '左耳圆角' },
+    { key: 'earRadiusRight', accepts: ['radius'], weight: 90, note: '右耳圆角' },
     { key: 'baseThk', accepts: ['length'], weight: 85, note: '最小长度之一' },
     { key: 'postHeight', accepts: ['length'], weight: 60, note: '中等长度' },
     { key: 'bossHeight', accepts: ['length'], weight: 65, note: '中等长度' },
@@ -162,19 +163,33 @@
       usedTokens.add(t);
     });
 
-    /* 3b. 半径：所有 R 值分配给 earRadius（若重复出现，用第一个） */
+    /* 3b. 半径：第一个给左耳；若出现第二个不同的 R，给右耳。
+       同一个 R 重复出现仍是对称圆角，只占左耳，右耳保持「与左耳相同」。 */
     const radTokens = tokens.filter(t => t.kind === 'radius' && !usedTokens.has(t));
     if (radTokens.length && validKey('earRadius') && !assignments.some(a => a.key === 'earRadius')) {
       const t = radTokens[0];
+      const distinct = radTokens.length;
       assignments.push({
         key: 'earRadius', value: t.value,
-        confidence: radTokens.length > 1 ? 0.9 : 0.85,
-        evidence: radTokens.length > 1
-          ? '半径 ' + t.value + ' 出现 ' + radTokens.length + ' 次，对称圆角'
-          : '圆角半径 ' + t.value,
+        confidence: distinct > 1 ? 0.9 : 0.85,
+        evidence: distinct > 1
+          ? '半径 ' + t.value + '，作为左耳（另有 R' + radTokens[1].value + '）'
+          : ((t.occurrences || 1) > 1
+            ? '半径 ' + t.value + ' 出现 ' + t.occurrences + ' 次，对称圆角'
+            : '圆角半径 ' + t.value),
         from: t.raw
       });
       usedTokens.add(t);
+      if (distinct > 1 && validKey('earRadiusRight') && !assignments.some(a => a.key === 'earRadiusRight')) {
+        const t2 = radTokens[1];
+        assignments.push({
+          key: 'earRadiusRight', value: t2.value,
+          confidence: 0.82,
+          evidence: '第二个圆角 R' + t2.value + '，作为右耳',
+          from: t2.raw
+        });
+        usedTokens.add(t2);
+      }
     }
 
     /* 3c. 无符号长度：按工程惯例分配

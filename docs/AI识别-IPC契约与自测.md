@@ -30,7 +30,7 @@
     dims: [
       { text, value, unit, kind, confidence, bbox?, param? }
     ],
-    suggestedTemplate: 'bracket' | 'flange' | 'shaft' | '',
+    suggestedTemplate: 'bracket' | 'flange' | 'shaft' | 'rectFlange' | '',
     params: { baseDia: 88, baseThk: 14 }
   }
 }

@@ -2096,6 +2096,53 @@
     const dxfIn = document.getElementById('importDxfBtn');
     const dxfFile = document.getElementById('dxfFileInput');
     if (dxfIn && dxfFile) dxfIn.onclick = () => dxfFile.click();
+    function showDxfConfirm(r) {
+      const host = document.getElementById('fromWrapHost');
+      if (!host) return;
+      let bar = document.getElementById('dxfConfirmBar');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'dxfConfirmBar';
+        host.appendChild(bar);
+      }
+      const names = { front: '主视', left: '左视', top: '俯视' };
+      const counts = ['front', 'left', 'top'].map(k => {
+        const n = (sketch[k] || []).length;
+        return names[k] + ' ' + n + ' 条';
+      }).join(' · ');
+      const dims = (r.dimensions || []).filter(d => d && (d.text || d.value != null));
+      const dimText = dims.map(d => d.text || String(d.value)).filter(Boolean).slice(0, 16).join(' ');
+      const warn = (r.warnings || []).filter(Boolean).join('；');
+      const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      bar.innerHTML = '<div style="margin-bottom:6px"><strong>DXF 已放入草图，尚未建形。</strong> ' + esc(counts)
+        + (warn ? '<br><span class="hint">' + esc(warn) + '</span>' : '')
+        + (dimText ? '<br>标注：' + esc(dimText) + '</div>' : '</div>')
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+        + '<button class="btn primary" type="button" id="dxfBuildBtn">确认建形</button>'
+        + (dimText ? '<button class="btn" type="button" id="dxfNotesBtn">标注送到照图纸建</button>' : '')
+        + '<button class="btn" type="button" id="dxfDismissBtn">先看草图</button></div>';
+      const build = document.getElementById('dxfBuildBtn');
+      if (build) build.onclick = () => {
+        bar.remove();
+        buildFromViews();
+      };
+      const dismiss = document.getElementById('dxfDismissBtn');
+      if (dismiss) dismiss.onclick = () => bar.remove();
+      const notes = document.getElementById('dxfNotesBtn');
+      if (notes) notes.onclick = () => {
+        const inp = document.getElementById('nsInput');
+        if (inp) inp.value = dimText;
+        if (typeof focusDrawingStep === 'function') focusDrawingStep(1);
+        else {
+          const sec = document.getElementById('secDrawing');
+          if (sec) { sec.classList.remove('collapsed'); setMode('model'); }
+        }
+        if (typeof openNoteScan === 'function') openNoteScan();
+        toast('标注已写入「照图纸建」第一步');
+      };
+      toast('DXF 已导入左/主/俯视。核对草图后点「确认建形」');
+    }
+
     if (dxfFile) dxfFile.onchange = async () => {
       const f = dxfFile.files[0];
       dxfFile.value = '';
@@ -2104,12 +2151,32 @@
       const text = await f.text();
       const r = window.DxfImport.parse(text);
       if (!r || !r.views) { toast('DXF 解析失败'); return; }
-      ['front', 'left', 'top'].forEach(k => { if (r.views[k]) sketch[k] = r.views[k]; });
+      const has = ['front', 'left', 'top'].some(k => r.views[k] && r.views[k].length);
+      if (!has) {
+        toast((r.warnings && r.warnings.length) ? r.warnings.join('；') : 'DXF 里没有闭合轮廓');
+        return;
+      }
+      ['front', 'left', 'top'].forEach(k => {
+        sketch[k] = (r.views[k] || []).map(loop => loop.map(p => p.slice()));
+        if (parametric.views) parametric.views[k] = [];
+      });
+      parametric.constraints = [];
+      parametric.dimensions = [];
+      if (window.ParametricSketch) {
+        ['front', 'left', 'top'].forEach(k => {
+          sketch[k].forEach((loop, i) => ParametricSketch.attachLoop(parametric, k, loop, i));
+        });
+      }
+      if (typeof releaseSketchScaleLock === 'function') releaseSketchScaleLock();
+      if (typeof clearExtrudeCache === 'function') clearExtrudeCache();
       setMode('from');
       if (typeof initSketch === 'function') initSketch();
-      const built = buildFromViews();
-      if (built) toast('DXF 已导入并建形' + (r.warnings && r.warnings.length ? '（' + r.warnings.join('；') + '）' : ''));
-      else if (r.warnings && r.warnings.length) toast(r.warnings.join('；'));
+      ['front', 'left', 'top'].forEach(k => {
+        const svg = document.querySelector(`[data-dbox="${k}"] svg`);
+        if (svg) redrawSketch(svg, k);
+      });
+      if (typeof updateSketchHint === 'function') updateSketchHint();
+      showDxfConfirm(r);
     };
   }
 
@@ -3134,9 +3201,10 @@
 
       box.onclick = e => {
         if (e.target.classList.contains('clr')) return;
-        const r = box.getBoundingClientRect();
-        let x = (e.clientX - r.left) / r.width * 100;
-        let y = (e.clientY - r.top) / r.height * 100;
+        const pt = sketchSvgPoint(box, e.clientX, e.clientY);
+        if (!pt) return;
+        let x = pt[0], y = pt[1];
+        if (x < -2 || y < -2 || x > 102 || y > 102) return;
         if (snapEnabled()) {
           const snap = SketchOps.snapPoint(x, y, {
             vertices: Object.values(parametric.views).flat().flatMap(l => l.vertices.map(v => [v.x, v.y])),
@@ -3216,7 +3284,8 @@
       };
       box.onpointermove = e => {
         if(!dragVertex||dragVertex.view!==k)return;
-        const r=box.getBoundingClientRect();dragVertex.vertex.x=(e.clientX-r.left)/r.width*100;dragVertex.vertex.y=(e.clientY-r.top)/r.height*100;
+        const pt=sketchSvgPoint(box,e.clientX,e.clientY);if(!pt)return;
+        dragVertex.vertex.x=Math.max(0,Math.min(100,pt[0]));dragVertex.vertex.y=Math.max(0,Math.min(100,pt[1]));
         sketch[k][dragVertex.legacyIndex]=dragVertex.loop.vertices.map(p=>[p.x,p.y]);redrawSketch(svg,k);
       };
       box.onpointerup = e => {
@@ -3542,9 +3611,20 @@
       : '在左侧三个框里点击绘制封闭轮廓；Shift+拖动顶点局部编辑。闭合轮廓自动保留稳定 ID。';
   }
 
+  /* 草图 SVG 用 meet 保持圆是圆。鼠标要按同样的留白换算，不能再按外框宽高各拉一次。 */
+  function sketchSvgPoint(box, clientX, clientY) {
+    const svg = box.querySelector('svg') || box;
+    const r = svg.getBoundingClientRect();
+    const s = Math.min(r.width / 100, r.height / 100);
+    if (!(s > 0)) return null;
+    const ox = (r.width - 100 * s) / 2;
+    const oy = (r.height - 100 * s) / 2;
+    return [(clientX - r.left - ox) / s, (clientY - r.top - oy) / s];
+  }
+
   function redrawSketch(svg, k) {
     svg.setAttribute('viewBox', '0 0 100 100');
-    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     let h = `<defs><pattern id="g${k}" width="8" height="8" patternUnits="userSpaceOnUse">
       <path d="M8 0H0V8" fill="none" stroke="#eef1ec" stroke-width=".4"/></pattern></defs>
       <rect width="100" height="100" fill="url(#g${k})"/>`;
@@ -3905,64 +3985,85 @@
       const loops = snap[k] || [];
       if (!out || !loops.length) return;
 
-      // 把投影线画在草图坐标系里（0..100）
-      const db = out.db;
       const view = VIEWS[k];
-      const toSketch = (p) => {
-        const [gx, gy] = db.cu(
-          p[view.hx] * (view.flipH || 1),
-          p[view.hy] * (view.flipV || 1)
-        );
-        // 归一化到 0..100，再还原到草图坐标系
-        const nx = gx / (db.N - 1), ny = gy / (db.N - 1);
-        return [nx * 100, 100 - ny * 100];
-      };
-      // 草图实际占用的区域
+      // 草图 1 单位 = 1 mm（建形时缩放会抵消）。投影按真实毫米对齐到草图中心，
+      // 不再把投影拉满草图包围盒，否则圆会被拉变形、尺寸差也被盖住。
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      const verts = [];
       loops.forEach(l => l.forEach(p => {
         if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
         if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
+        verts.push(p);
       }));
-
-      // 投影包围盒也是 0..1，映射到同一区域
+      const wb = (res._verts && HLR.boundsOf) ? HLR.boundsOf(res._verts, view) : null;
+      const projW = wb ? wb.su : 0;
+      const projH = wb ? wb.sv : 0;
+      const sketchW = maxX - minX;
+      const sketchH = maxY - minY;
+      const scx = (minX + maxX) / 2, scy = (minY + maxY) / 2;
+      const pcx = wb ? (wb.u0 + wb.u1) / 2 : 0;
+      const pcy = wb ? (wb.v0 + wb.v1) / 2 : 0;
       const mapPt = (p) => {
-        const [gx, gy] = db.cu(
-          p[view.hx] * (view.flipH || 1),
-          p[view.hy] * (view.flipV || 1)
-        );
-        const nx = gx / (db.N - 1), ny = gy / (db.N - 1);
-        return [minX + nx * (maxX - minX), maxY - ny * (maxY - minY)];
+        const u = p[view.hx] * (view.flipH || 1);
+        const v = p[view.hy] * (view.flipV || 1);
+        return [scx + (u - pcx), scy - (v - pcy)];
       };
 
+      const mapped = [];
       let ghost = '';
       out.segs.forEach(s => {
         const a = mapPt(s.a), b = mapPt(s.b);
-        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.25) return;
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) return;
+        mapped.push([a, b]);
         ghost += `<path d="M${a[0].toFixed(2)},${a[1].toFixed(2)} L${b[0].toFixed(2)},${b[1].toFixed(2)}"/>`;
       });
 
-      // 叠加层：蓝紫色细线，压在草图上
+      let contour = 0;
+      verts.forEach(p => {
+        let best = Infinity;
+        for (let i = 0; i < mapped.length; i++) {
+          const d = pointSegDist(p, mapped[i][0], mapped[i][1]);
+          if (d < best) best = d;
+        }
+        if (best < Infinity && best > contour) contour = best;
+      });
+      const dW = Math.abs(projW - sketchW);
+      const dH = Math.abs(projH - sketchH);
+      const dev = Math.max(contour, dW, dH);
+      report.push({ k, dev, dW, dH, contour });
+
       const overlay = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       overlay.setAttribute('class', 'ghost');
       overlay.innerHTML = `<g fill="none" stroke="#4a6f8a" stroke-width=".32" opacity=".85">${ghost}</g>`;
       svg.appendChild(overlay);
-
-      report.push(k);
     });
+
+    const worst = report.reduce((m, r) => Math.max(m, r.dev || 0), 0);
+    const bits = report.map(r => `${VIEW_LABEL[r.k] || r.k} ${r.dev.toFixed(1)} mm（宽差 ${r.dW.toFixed(1)} / 高差 ${r.dH.toFixed(1)}）`);
 
     // 底部状态
     const el = document.getElementById('sketchHint');
     if (el) {
       el.innerHTML = `<span style="color:#2f6a4f">✓ 建形完成</span> · ${st.tri} 面 · 体积 ${Math.round(st.volume)} mm³` +
         (st.genus ? ` · ${st.genus} 个通孔` : ' · 无通孔') +
-        ` · 蓝线是回投影结果，和你的轮廓重合就说明对`;
+        ` · 回投影最大偏差 <b>${worst.toFixed(2)} mm</b>` +
+        (bits.length ? ` · ${bits.join(' · ')}` : '');
     }
     let reuseInfo='';
     try{
       const bs=JSON.parse(document.body.dataset.buildstats||'{}');
       if(bs&&bs.total) reuseInfo=` · ${bs.reused?`复用 ${bs.reused}/${bs.total} 视图拉伸`:`全量拉伸 ${bs.total} 视图`} · ${bs.extrude.toFixed(2)}ms`;
     }catch(e){}
-    toast(`建形完成 · 体积 ${Math.round(st.volume)} mm³ · ${st.genus} 个通孔${reuseInfo}`);
+    toast(`回投影最大偏差 ${worst.toFixed(2)} mm · 体积 ${Math.round(st.volume)} mm³ · ${st.genus} 个通孔${reuseInfo}`);
+  }
+
+  function pointSegDist(p, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const l2 = dx * dx + dy * dy;
+    if (l2 < 1e-12) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+    let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
   }
 
   document.getElementById('buildBtn').onclick = buildFromViews;
@@ -4057,14 +4158,17 @@
     const headDepth = num('ftHeadDepth', 8);
     const edge = num('ftEdge', 4);
     const lenInput = num('ftLen', 30);
+    const axisEl = document.getElementById('ftAxis');
+    const axisRaw = axisEl && axisEl.value ? axisEl.value : 'y';
+    const axis = axisRaw === 'x' || axisRaw === 'z' ? axisRaw : 'y';
 
     // 只带该特征真正用到的参数，避免不同特征互相污染
     switch (kind) {
       case 'hole':
-        return { dia, depth, pos };
+        return { dia, depth, axis, pos };
       case 'counterbore':
       case 'countersinkCyl':
-        return { dia, depth, headDia, headDepth, pos };
+        return { dia, depth, headDia, headDepth, axis, pos };
       case 'keyway':
         return { len: lenInput, width: Math.max(1, edge), depth: Math.max(1, edge * 1.5), shaftR: dia, pos };
       case 'step':
@@ -4686,9 +4790,9 @@
   }
 
   const FT_HINTS = {
-    hole: { labels: { ftlDia: '孔径', ftlDepth: '孔深' }, rows: ['dia', 'pos'], preview: p => '将切除 ø' + p.dia + ' 深 ' + p.depth },
-    counterbore: { labels: { ftlDia: '孔径', ftlDepth: '深度', ftlHeadDia: '沉头径', ftlHeadDepth: '沉头深' }, rows: ['dia', 'head', 'pos'], preview: p => '将切除 ø' + p.dia + ' / 沉头 ø' + p.headDia + '×' + p.headDepth },
-    countersinkCyl: { labels: { ftlDia: '孔径', ftlDepth: '深度', ftlHeadDia: '沉孔径', ftlHeadDepth: '沉孔深' }, rows: ['dia', 'head', 'pos'], preview: p => '将切除 ø' + p.dia + ' / 沉孔 ø' + p.headDia + '×' + p.headDepth },
+    hole: { labels: { ftlDia: '孔径', ftlDepth: '孔深' }, rows: ['dia', 'axis', 'pos'], preview: p => '将沿 ' + String(p.axis || 'y').toUpperCase() + ' 切除 ø' + p.dia + ' 深 ' + p.depth },
+    counterbore: { labels: { ftlDia: '孔径', ftlDepth: '深度', ftlHeadDia: '沉头径', ftlHeadDepth: '沉头深' }, rows: ['dia', 'axis', 'head', 'pos'], preview: p => '将沿 ' + String(p.axis || 'y').toUpperCase() + ' 切除 ø' + p.dia + ' / 沉头 ø' + p.headDia + '×' + p.headDepth },
+    countersinkCyl: { labels: { ftlDia: '孔径', ftlDepth: '深度', ftlHeadDia: '沉孔径', ftlHeadDepth: '沉孔深' }, rows: ['dia', 'axis', 'head', 'pos'], preview: p => '将沿 ' + String(p.axis || 'y').toUpperCase() + ' 切除 ø' + p.dia + ' / 沉孔 ø' + p.headDia + '×' + p.headDepth },
     keyway: { labels: { ftlDia: '轴直径', ftlDepth: '（自动）', ftlEdge: '槽宽', ftlLen: '槽长' }, rows: ['dia', 'edge', 'pos'], preview: p => '将切槽 长' + p.len + ' × 宽' + p.width },
     step: { labels: { ftlEdge: '台阶宽', ftlLen: '台阶长' }, rows: ['edge', 'pos'], preview: p => '将切台阶 ' + p.len + ' × ' + p.width + ' × ' + p.depth },
     chamfer: { labels: { ftlEdge: '倒角 C', ftlLen: '长度' }, rows: ['edge', 'pos'], preview: p => '将切 C' + p.size + ' 倒角，长 ' + p.length },
@@ -6087,11 +6191,17 @@
      用户把图纸上的尺寸标注填进表单，软件生成精确几何。
      比全自动图像识别可靠：人读图准，软件负责把参数变成几何。
      ============================================================ */
-  const drawingForm = { template: 'bracket', values: {} };
+  const drawingForm = { template: 'bracket', values: {}, groupsOpen: {} };
 
   function initDrawingForm() {
     drawingForm.values = DrawingParams.defaultsFor(drawingForm.template);
+    drawingForm.values.sideHoleAxis = 'z';
     renderDrawingForm();
+  }
+
+  function dpUnitText(spec, val) {
+    if (spec && spec.min === 0 && !(Number(val) > 0)) return '关';
+    return (spec && spec.unit) || 'mm';
   }
 
   function renderDrawingForm() {
@@ -6099,27 +6209,101 @@
     if (!host) return;
     const tpl = DrawingParams.TEMPLATES[drawingForm.template];
     if (!tpl) return;
+    const openNow = {};
+    host.querySelectorAll('.dp-fold').forEach(el => {
+      openNow[el.dataset.group] = !el.classList.contains('collapsed');
+    });
+    Object.assign(drawingForm.groupsOpen, openNow);
+    const groups = (DrawingParams.groupsFor ? DrawingParams.groupsFor(drawingForm.template) : null)
+      || [{ id: 'all', title: '参数', keys: tpl.keys }];
     let html = '';
-    tpl.keys.forEach(k => {
-      const spec = DrawingParams.SPECS[k];
-      if (!spec) return;
-      const val = drawingForm.values[k] !== undefined ? drawingForm.values[k] : spec.def;
-      const hint = spec.hint ? spec.hint + ' ' : '';
-      const label = (tpl.labels && tpl.labels[k]) || spec.label;
-      html += '<div class="row" style="gap:6px;margin-bottom:5px">'
-        + '<label style="width:74px;font-size:11.5px">' + hint + label + '</label>'
-        + '<input type="number" data-dp="' + k + '" value="' + val + '" step="0.5" '
-        + 'min="' + spec.min + '" max="' + spec.max + '" style="flex:1;font-size:11.5px">'
-        + '<span class="u" style="width:22px;font-size:10.5px">mm</span>'
-        + '</div>';
+    groups.forEach(group => {
+      const known = drawingForm.groupsOpen[group.id];
+      const allOff = group.optional && group.keys.every(k => !(Number(drawingForm.values[k]) > 0));
+      const collapsed = known === false || (known !== true && !!group.optional && allOff);
+      html += '<div class="dp-fold' + (collapsed ? ' collapsed' : '') + '" data-group="' + group.id + '">';
+      html += '<button type="button" class="dp-hd">' + group.title
+        + (group.optional && allOff ? '<span style="color:var(--ink-3);font-weight:400">关</span>' : '<span></span>')
+        + '</button><div class="dp-body">';
+      if (group.optional) {
+        html += '<div class="dp-note">填 0 表示不做这个特征。</div>';
+      }
+      group.keys.forEach(k => {
+        const spec = DrawingParams.SPECS[k];
+        if (!spec) return;
+        const val = drawingForm.values[k] !== undefined ? drawingForm.values[k] : spec.def;
+        const hint = spec.hint ? spec.hint + ' ' : '';
+        const label = (tpl.labels && tpl.labels[k]) || spec.label;
+        const title = spec.note || '';
+        html += '<div class="row" style="gap:6px;margin-bottom:5px">'
+          + '<label style="width:78px;font-size:11.5px" title="' + title + '">' + hint + label + '</label>'
+          + '<input type="number" data-dp="' + k + '" value="' + val + '" step="0.5" '
+          + 'min="' + spec.min + '" max="' + spec.max + '" title="' + title + '" style="flex:1;font-size:11.5px">'
+          + '<span class="u" data-dp-unit="' + k + '" style="width:22px;font-size:10.5px">' + dpUnitText(spec, val) + '</span>'
+          + '</div>';
+      });
+      if (group.sideAxis) {
+        const ax = drawingForm.values.sideHoleAxis || 'z';
+        html += '<div class="row" style="gap:6px;margin-bottom:5px">'
+          + '<label style="width:78px;font-size:11.5px">侧孔轴向</label>'
+          + '<select data-dp-axis="sideHoleAxis" style="flex:1;font-size:11.5px" title="侧面通孔的钻入方向，X/Z 为水平">'
+          + '<option value="z"' + (ax === 'z' ? ' selected' : '') + '>Z 水平（前后）</option>'
+          + '<option value="x"' + (ax === 'x' ? ' selected' : '') + '>X 水平（左右）</option>'
+          + '<option value="y"' + (ax === 'y' ? ' selected' : '') + '>Y 竖直</option>'
+          + '</select></div>';
+      }
+      html += '</div></div>';
     });
     host.innerHTML = html;
+    host.querySelectorAll('.dp-hd').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const fold = btn.parentElement;
+        fold.classList.toggle('collapsed');
+        drawingForm.groupsOpen[fold.dataset.group] = !fold.classList.contains('collapsed');
+      });
+    });
     host.querySelectorAll('input[data-dp]').forEach(inp => {
       inp.addEventListener('input', () => {
-        drawingForm.values[inp.dataset.dp] = parseFloat(inp.value);
+        const key = inp.dataset.dp;
+        drawingForm.values[key] = parseFloat(inp.value);
+        const spec = DrawingParams.SPECS[key];
+        const unit = inp.parentElement.querySelector('[data-dp-unit]');
+        if (unit) unit.textContent = dpUnitText(spec, drawingForm.values[key]);
         scheduleDrawPreview();
       });
     });
+    host.querySelectorAll('select[data-dp-axis]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        drawingForm.values[sel.dataset.dpAxis] = sel.value;
+        scheduleDrawPreview();
+      });
+    });
+  }
+
+  function showDpStep(n) {
+    const step = n < 1 ? 1 : n > 3 ? 3 : n;
+    [1, 2, 3].forEach(i => {
+      const el = document.getElementById('dpStep' + i);
+      if (el) el.style.display = i === step ? 'block' : 'none';
+      const tab = document.querySelector('#dpSteps [data-dp-step="' + i + '"]');
+      if (tab) tab.classList.toggle('on', i === step);
+    });
+    if (step === 3) drawPreview();
+  }
+
+  function focusDrawingStep(n) {
+    const sec = document.getElementById('secDrawing');
+    if (sec) {
+      sec.classList.remove('collapsed');
+      try {
+        const key = 'ds.collapsedSecs';
+        const list = JSON.parse(localStorage.getItem(key) || '[]').filter(id => id !== 'secDrawing');
+        localStorage.setItem(key, JSON.stringify(list));
+      } catch (e) {}
+      setMode('model');
+      sec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    showDpStep(n);
   }
 
   let dpPreviewTimer = null;
@@ -6139,7 +6323,59 @@
       return;
     }
     out.style.color = 'var(--ink-2)';
-    out.textContent = r.meta.summary + ' · 总高 ' + r.meta.totalHeight + ' mm · ' + r.features.length + ' 个特征';
+    const env = r.meta.envelope;
+    const lines = [r.meta.summary];
+    if (env) {
+      lines.push('外形 ' + trimMm(env.x) + ' × ' + trimMm(env.z) + ' × ' + trimMm(env.y) + ' mm（长×宽×高）');
+    }
+    lines.push('特征 ' + r.features.length + ' 个'
+      + (r.meta.holes != null ? ' · 孔 ' + r.meta.holes + ' 个' : '')
+      + (r.meta.totalHeight != null ? ' · 总高 ' + r.meta.totalHeight + ' mm' : ''));
+    if (drawingForm.template === 'bracket' && Number(drawingForm.values.sideHoleDia) > 0) {
+      const ax = drawingForm.values.sideHoleAxis || 'z';
+      lines.push('侧面通孔沿 ' + ax.toUpperCase() + (ax === 'y' ? '（竖直）' : '（水平）'));
+    }
+    out.textContent = lines.join('\n');
+  }
+
+  function trimMm(v) {
+    if (!Number.isFinite(v)) return '—';
+    const n = Math.round(v * 10) / 10;
+    return Math.abs(n - Math.round(n)) < 1e-6 ? String(Math.round(n)) : n.toFixed(1);
+  }
+
+  /* 生成后对照参数包络和孔数。偏差写进预览和提示，不单靠肉眼看模型。 */
+  function sanityAgainstParams(built, solid) {
+    const bb = solid && solid.boundingBox ? solid.boundingBox() : null;
+    if (!bb || !built.meta || !built.meta.envelope) return { msg: '', warn: false };
+    const m = {
+      x: bb.max[0] - bb.min[0],
+      y: bb.max[1] - bb.min[1],
+      z: bb.max[2] - bb.min[2]
+    };
+    const e = built.meta.envelope;
+    const slack = built.meta.slack || { x: 0, y: 0, z: 0 };
+    const tol = 1.2;
+    const worst = Math.max(Math.abs(m.x - e.x), Math.abs(m.y - e.y), Math.abs(m.z - e.z));
+    let warn = m.x > e.x + tol || m.x < e.x - (slack.x || 0) - tol
+      || m.y > e.y + tol || m.y < e.y - (slack.y || 0) - tol
+      || m.z > e.z + tol || m.z < e.z - (slack.z || 0) - tol;
+    const holes = built.features.filter(f => f.type === 'hole' || f.type === 'countersinkCyl' || f.type === 'counterbore').length;
+    const expect = built.meta.holes;
+    if (expect != null && holes !== expect) warn = true;
+    let genus = null;
+    try { genus = solid.genus ? solid.genus() : null; } catch (err) { genus = null; }
+    if ((expect || 0) > 0 && genus === 0) warn = true;
+    let msg = '实测 ' + trimMm(m.x) + '×' + trimMm(m.z) + '×' + trimMm(m.y)
+      + ' mm，参数 ' + trimMm(e.x) + '×' + trimMm(e.z) + '×' + trimMm(e.y)
+      + ' mm，最大偏差 ' + worst.toFixed(2) + ' mm'
+      + ' · 孔 ' + holes + ' 个';
+    if (expect != null) msg += '（参数 ' + expect + ' 个）';
+    if (genus != null) msg += ' · 拓扑通孔 ' + genus;
+    if ((expect || 0) > 0 && genus === 0) msg += '。孔没有切到材料';
+    else if (expect != null && holes !== expect) msg += '。孔数和参数不一致';
+    else if (warn) msg += '。外形和参数不一致';
+    return { msg, warn, worst };
   }
 
   /* 一键生成：造基体 + 特征链，加入场景并选中 */
@@ -6195,11 +6431,17 @@
     pushHistory();
     refreshAll();
     const st = Solid.stats(rec.solid);
-    toast('已生成 ' + DrawingParams.TEMPLATES[drawingForm.template].name
+    const check = sanityAgainstParams(r, rec.solid);
+    const preview = document.getElementById('dpPreview');
+    if (preview && check.msg) {
+      preview.style.color = check.warn ? '#b4523a' : 'var(--ink-2)';
+      preview.textContent = (check.warn ? '请核对：' : '已生成。') + check.msg;
+    }
+    toast((check.warn ? '请核对：' : '已生成 ')
+      + DrawingParams.TEMPLATES[drawingForm.template].name
       + ' · ' + st.tri + ' 面 · 体积 ' + Math.round(st.volume) + ' mm³ · '
-      + msText(performance.now() - t0)
-      + '（可在特征树里继续改）');
-    clickTone('success');
+      + (check.msg || msText(performance.now() - t0)));
+    clickTone(check.warn ? 'error' : 'success');
     return rec;
   }
 
@@ -6261,6 +6503,8 @@
       tplSel.onchange = () => {
         drawingForm.template = tplSel.value;
         drawingForm.values = DrawingParams.defaultsFor(tplSel.value);
+        drawingForm.values.sideHoleAxis = 'z';
+        drawingForm.groupsOpen = {};
         renderDrawingForm();
         drawPreview();
         const desc = document.getElementById('dpDesc');
@@ -6268,12 +6512,25 @@
       };
     }
 
+    document.querySelectorAll('#dpSteps [data-dp-step]').forEach(btn => {
+      btn.addEventListener('click', () => showDpStep(parseInt(btn.dataset.dpStep, 10)));
+    });
+    const toParams = document.getElementById('dpToParams');
+    if (toParams) toParams.onclick = () => showDpStep(2);
+    const toPreview = document.getElementById('dpToPreview');
+    if (toPreview) toPreview.onclick = () => showDpStep(3);
+    const backNotes = document.getElementById('dpBackNotes');
+    if (backNotes) backNotes.onclick = () => showDpStep(1);
+    const backParams = document.getElementById('dpBackParams');
+    if (backParams) backParams.onclick = () => showDpStep(2);
+
     const gen = document.getElementById('dpGenerate');
     if (gen) gen.onclick = generateFromDrawing;
 
     const reset = document.getElementById('dpReset');
     if (reset) reset.onclick = () => {
       drawingForm.values = DrawingParams.defaultsFor(drawingForm.template);
+      drawingForm.values.sideHoleAxis = 'z';
       renderDrawingForm();
       drawPreview();
     };
@@ -6300,6 +6557,7 @@
         });
         renderDrawingForm();
         drawPreview();
+        focusDrawingStep(2);
         toast('已填入建议值，请核对后生成');
       } catch (e) {}
     };
@@ -6340,6 +6598,7 @@
       if (template !== drawingForm.template) {
         drawingForm.template = template;
         drawingForm.values = DrawingParams.defaultsFor(template);
+        drawingForm.values.sideHoleAxis = drawingForm.values.sideHoleAxis || 'z';
         if (tplSel) tplSel.value = template;
         const desc = document.getElementById('dpDesc');
         if (desc) desc.textContent = DrawingParams.TEMPLATES[template].desc;
@@ -6347,6 +6606,7 @@
       Object.assign(drawingForm.values, picked.accepted);
       renderDrawingForm();
       drawPreview();
+      focusDrawingStep(2);
       const suffix = picked.rejected ? '；' + picked.rejected + ' 项未采用' : '';
       return {
         ok: true,
@@ -6356,6 +6616,11 @@
     };
 
     initDrawingForm();
+    showDpStep(1);
+    const desc0 = document.getElementById('dpDesc');
+    if (desc0 && DrawingParams.TEMPLATES[drawingForm.template]) {
+      desc0.textContent = DrawingParams.TEMPLATES[drawingForm.template].desc;
+    }
     drawPreview();
   })();
 
@@ -6897,7 +7162,8 @@
     });
     renderDrawingForm();
     drawPreview();
-    toast('已填入 ' + count + ' 项参数，请核对后生成模型');
+    focusDrawingStep(2);
+    toast('已填入 ' + count + ' 项参数，请核对后到第 3 步生成');
     clickTone('success');
     closeNoteScan();
   }

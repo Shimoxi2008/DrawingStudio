@@ -545,9 +545,9 @@ const AI_IMAGE_LIMIT = 10 * 1024 * 1024;
 const AI_TIMEOUT = 90000;
 const AI_PROMPT = `你是机械工程图标注读取器。只读取图片中明确印刷或书写可见的尺寸标注数字与符号（ø/Φ、R、×、°），不要猜测、推算或补全未标注尺寸，不要根据图形像素比例估尺寸。
 只返回一个 JSON 对象，不要 Markdown、解释或代码围栏，结构如下：
-{"views":[{"type":"front|top|left|right|section|axonometric|other","bbox":[0,0,1,1]}],"dims":[{"text":"原始标注，如 2×ø12","value":12,"unit":"mm|deg","kind":"diameter|radius|linear|angle|count","confidence":0.0,"bbox":[0,0,1,1],"param":"可确定的参数键或空字符串"}],"suggestedTemplate":"bracket|flange|shaft|空字符串","params":{}}
+{"views":[{"type":"front|top|left|right|section|axonometric|other","bbox":[0,0,1,1]}],"dims":[{"text":"原始标注，如 2×ø12","value":12,"unit":"mm|deg","kind":"diameter|radius|linear|angle|count","confidence":0.0,"bbox":[0,0,1,1],"param":"可确定的参数键或空字符串"}],"suggestedTemplate":"bracket|flange|shaft|rectFlange|空字符串","params":{}}
 bbox 可省略；若提供，使用相对整图的 [x1,y1,x2,y2]，数值 0 到 1。confidence 为 0 到 1，模糊、遮挡、归属不确定时必须降低，低于 0.75 会提示人工确认。
-params 只能包含这些键：baseDia,baseThk,earRadius,holeSpacing,postDia,postHeight,bossDia,bossHeight,boreDia,sideHoleDia,baseHoleDia,lugDia,lugHeight,lugOffset,keywayWidth,keywayDepth,slotWidth,boltCount,boltCircle,boltDia,plateLen,plateWid,plateThk,cornerR,cornerHoleDia,cornerSpanX,cornerSpanY,bossOD,bossH,cboreDia,cboreDepth,slotLen,slotW,slotD,chamfer。
+params 只能包含这些键：baseDia,baseThk,earRadius,earRadiusRight,holeSpacing,postDia,postHeight,bossDia,bossHeight,boreDia,sideHoleDia,baseHoleDia,lugDia,lugHeight,lugOffset,keywayWidth,keywayDepth,slotWidth,boltCount,boltCircle,boltDia,plateLen,plateWid,plateThk,cornerR,cornerHoleDia,cornerSpanX,cornerSpanY,bossOD,bossH,cboreDia,cboreDepth,slotLen,slotW,slotD,chamfer。键槽、开口槽、顶面槽未标注时不要写入，或写 0。出现两个不同的圆角半径时，较小或左侧的写入 earRadius，另一个写入 earRadiusRight。
 仅当标注与零件特征的关系明确时才把数值写入 params，并在对应 dim.param 使用同一个键；2×ø12 的 value 是 12，数量留在 text 和 kind 中。角度单位用 deg，其余尺寸默认 mm。关系不确定时保留在 dims 供人查看，但不要放进 params。没有合适模板时 suggestedTemplate 为空字符串。`;
 
 function aiKeyPath() {
