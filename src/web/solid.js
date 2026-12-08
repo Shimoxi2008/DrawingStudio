@@ -351,22 +351,22 @@
             // 否则孔会从顶面往下只切一半，甚至整个浮在零件上方。
             const fromTop = params.posExplicit ? !Number.isFinite(pos[1]) : true;
             if (fromTop) {
-              params.depth = Math.max(params.depth || 0, size[1] + 4);
+              if (params.through !== false && !params.blind) params.depth = Math.max(params.depth || 0, size[1] + 4);
               pos[1] = bb.max[1] - params.depth / 2;
             } else {
               // 显式给了中心：位置不动，只保证深度足以穿透零件
               const need = (bb.max[1] - pos[1]) * 2 + size[1] + 4;
-              params.depth = Math.max(params.depth || 0, need);
+              if (params.through !== false && !params.blind) params.depth = Math.max(params.depth || 0, need);
             }
           } else {
             // 水平孔：沿 X 或 Z 钻通，不要再按竖直孔去加长 Y 向深度。
             const ax = params.axis === 'x' ? 0 : 2;
             [0, 1, 2].forEach(i => { if (!Number.isFinite(pos[i])) pos[i] = cen[i]; });
             if (!params.posExplicit) {
-              params.depth = Math.max(params.depth || 0, size[ax] + 4);
+              if (params.through !== false && !params.blind) params.depth = Math.max(params.depth || 0, size[ax] + 4);
               pos[ax] = bb.max[ax] - params.depth / 2;
             } else {
-              params.depth = Math.max(params.depth || 0, size[ax] + 4);
+              if (params.through !== false && !params.blind) params.depth = Math.max(params.depth || 0, size[ax] + 4);
             }
           }
         } else if (kind === 'keyway') {

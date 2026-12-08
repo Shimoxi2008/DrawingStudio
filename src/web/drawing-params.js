@@ -113,6 +113,13 @@
         { id: 'holes', title: '孔', keys: ['boreDia', 'cboreDia', 'cboreDepth', 'cornerHoleDia', 'cornerSpanX', 'cornerSpanY'] },
         { id: 'slots', title: '顶面槽', keys: ['slotLen', 'slotW', 'slotD'], optional: true }
       ]
+    },
+    generic: {
+      name: '通用特征组合',
+      desc: '自由声明基体、凸台、孔、槽、圆角等特征链；多特征支架不必硬套固定模板。标注可绑定到具体特征。',
+      keys: [],
+      groups: [],
+      mode: 'generic'
     }
   };
 
@@ -745,13 +752,61 @@
     };
   }
 
-  const BUILDERS = { bracket: buildBracket, flange: buildFlange, shaft: buildShaft, rectFlange: buildRectFlange };
+  const BUILDERS = { bracket: buildBracket, flange: buildFlange, shaft: buildShaft, rectFlange: buildRectFlange ,
+    generic: buildGeneric
+  };
+
+
+  /* ---------- 通用特征组合 / 标注来源 ---------- */
+  function formatSource(raw) {
+    if (!raw) return '';
+    if (typeof raw === 'string') return raw.indexOf('来自标注') === 0 ? raw : ('来自标注 ' + raw);
+    if (raw.text) return formatSource(raw.text);
+    if (raw.kind === 'diameter' && Number.isFinite(raw.value)) return '来自标注 ø' + raw.value;
+    if (raw.kind === 'radius' && Number.isFinite(raw.value)) return '来自标注 R' + raw.value;
+    if (Number.isFinite(raw.value)) return '来自标注 ' + raw.value;
+    return '';
+  }
+
+  function applySourcesToBuild(result, sources) {
+    if (!result || !result.ok || !sources) return result;
+    result.paramSources = Object.assign({}, sources);
+    (result.features || []).forEach(f => {
+      if (f.sourceKey && sources[f.sourceKey]) f.source = formatSource(sources[f.sourceKey]);
+      if (!f.source && f.note && sources._byNote && sources._byNote[f.note]) {
+        f.source = formatSource(sources._byNote[f.note]);
+      }
+    });
+    return result;
+  }
+
+  function buildGeneric(raw) {
+    if (!root.FeatureCompose) {
+      return { ok: false, errors: [{ key: 'generic', message: 'FeatureCompose 未加载' }] };
+    }
+    const chain = raw && raw.chain ? raw.chain : raw;
+    const built = root.FeatureCompose.build(chain || root.FeatureCompose.createEmpty());
+    if (!built.ok) return built;
+    if (raw && raw.sources) applySourcesToBuild(built, raw.sources);
+    return built;
+  }
 
   function build(templateId, raw) {
     const fn = BUILDERS[templateId];
     if (!fn) return { ok: false, errors: [{ key: 'template', message: '未知模板 ' + templateId }] };
     try {
-      return fn(raw || {});
+      const input = raw || {};
+      if (templateId === 'generic') return fn(input);
+      const result = fn(input);
+      if (result && result.ok && input.sources) applySourcesToBuild(result, input.sources);
+      // 把 sources 写进 features.note 旁的 source，供参数面板显示「来自标注 …」
+      if (result && result.ok && input.sources) {
+        result.features = (result.features || []).map(f => {
+          const src = f.source || (input.sources[f.paramKey] ? formatSource(input.sources[f.paramKey]) : null);
+          return src ? Object.assign({}, f, { source: src }) : f;
+        });
+      }
+      return result;
     } catch (e) {
       return { ok: false, errors: [{ key: 'internal', message: e.message }] };
     }
@@ -820,8 +875,8 @@
 
   const api = {
     SPECS, TEMPLATES, validateParams, checkGeometry,
-    build, buildBracket, buildFlange, buildShaft, buildRectFlange,
-    checkRectFlangeGeometry,
+    build, buildBracket, buildFlange, buildShaft, buildRectFlange, buildGeneric,
+    checkRectFlangeGeometry, formatSource, applySourcesToBuild,
     defaultsFor, parseDrawingNotes, suggestParams,
     groupsFor, earPlacement, expectedHoles, envelopeSlack, sideAxisOf
   };

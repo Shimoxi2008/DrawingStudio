@@ -2132,13 +2132,31 @@
       if (notes) notes.onclick = () => {
         const inp = document.getElementById('nsInput');
         if (inp) inp.value = dimText;
+        // DIMENSION 驱动尺寸 → 参数来源表（供「来自标注 …」显示）
+        drawingForm.sources = drawingForm.sources || {};
+        dims.forEach(d => {
+          if (!d || d.value == null) return;
+          const parsed = DrawingParams.parseDrawingNotes(d.text || String(d.value));
+          const ann = parsed[0] || { kind: d.kind || 'length', value: d.value, text: d.text || String(d.value) };
+          // 粗映射：直径从大到小填到常见键
+          if (ann.kind === 'diameter') {
+            const keys = ['baseDia', 'bossDia', 'bossOD', 'postDia', 'boreDia', 'baseHoleDia'];
+            const key = keys.find(k => drawingForm.sources[k] == null);
+            if (key) drawingForm.sources[key] = DrawingParams.formatSource(ann);
+          } else if (ann.kind === 'radius') {
+            if (!drawingForm.sources.earRadius) drawingForm.sources.earRadius = DrawingParams.formatSource(ann);
+            else if (!drawingForm.sources.earRadiusRight) drawingForm.sources.earRadiusRight = DrawingParams.formatSource(ann);
+          } else if (ann.kind === 'height' && !drawingForm.sources.bossHeight) {
+            drawingForm.sources.bossHeight = DrawingParams.formatSource(ann);
+          }
+        });
         if (typeof focusDrawingStep === 'function') focusDrawingStep(1);
         else {
           const sec = document.getElementById('secDrawing');
           if (sec) { sec.classList.remove('collapsed'); setMode('model'); }
         }
         if (typeof openNoteScan === 'function') openNoteScan();
-        toast('标注已写入「照图纸建」第一步');
+        toast('标注已写入「照图纸建」；DIMENSION 已记入参数来源');
       };
       toast('DXF 已导入左/主/俯视。核对草图后点「确认建形」');
     }
@@ -2164,7 +2182,28 @@
       parametric.dimensions = [];
       if (window.ParametricSketch) {
         ['front', 'left', 'top'].forEach(k => {
-          sketch[k].forEach((loop, i) => ParametricSketch.attachLoop(parametric, k, loop, i));
+          sketch[k].forEach((loop, i) => ParametricSketch.attachLoop(parametric, k, loop, i, detectSketchGeometry(loop)));
+        });
+        // DXF DIMENSION → 草图驱动尺寸（圆直径优先）
+        const driving = (r.dimensions || []).filter(d => d && d.driving && Number.isFinite(d.value));
+        driving.forEach(d => {
+          if (d.kind !== 'diameter' && d.kind !== 'radius') return;
+          const loops = Object.values(parametric.views).flat().filter(l => l.geometry && l.geometry.type === 'circle');
+          if (!loops.length) return;
+          const targetR = d.kind === 'diameter' ? d.value / 2 : d.value;
+          let best = null, bestErr = Infinity;
+          loops.forEach(l => {
+            const err = Math.abs(l.geometry.radius - targetR);
+            if (err < bestErr) { bestErr = err; best = l; }
+          });
+          if (!best || bestErr > Math.max(2, targetR * 0.25)) return;
+          const refs = [ParametricSketch.loopRef(best)];
+          const dim = ParametricSketch.addDimension(parametric, d.kind, refs, d.value, { mode: 'symmetric', symmetric: 0 }, { status: 'driving' });
+          ParametricSketch.addConstraint(parametric, d.kind, refs, d.value, { source: dim.id });
+        });
+        try { ParametricSketch.solve(parametric, {}); } catch (e) {}
+        Object.values(parametric.views).flat().forEach(loop => {
+          if (sketch[loop.view] && sketch[loop.view][loop.legacyIndex]) ParametricSketch.syncLoop(loop, sketch[loop.view][loop.legacyIndex]);
         });
       }
       if (typeof releaseSketchScaleLock === 'function') releaseSketchScaleLock();
@@ -3405,9 +3444,12 @@
   }
   async function addSelectedDimension() {
     const loop=selectedStableLoop();if(!loop){toast('先点选草图轮廓或边线');return;}
+    if(loop.geometry&&loop.geometry.type==='circle'){
+      return addCircleDim('diameter');
+    }
     const mode=document.getElementById('dimensionType').value;
     const edge=activeSketchEdgeRef&&ParametricSketch.resolveEdge(parametric,activeSketchEdgeRef);
-    if(!edge){toast('当前阶段请先点选边线；圆直径标注将在下一阶段接入');return;}
+    if(!edge){toast('请先点选边线；若是圆，可直接点「直径 / 半径」');return;}
     const measured=Math.hypot(edge.b.x-edge.a.x,edge.b.y-edge.a.y);
     const valueText=await askText('线长（mm）', measured.toFixed(2), { numeric: true });if(valueText===null)return;
     const target=Number(valueText);if(!Number.isFinite(target)||target<=0){toast('尺寸必须为大于零的数值');return;}
@@ -3421,6 +3463,95 @@
       const dirty=ParametricSketch.markDirty(parametric,loop.id);incrementalMetrics.lastDirtyMs=dirty.elapsedMs;incrementalMetrics.dirtyLoops=dirty.loops.size;incrementalMetrics.totalLoops=Object.values(parametric.views).flat().length;incrementalMetrics.lastFullMs=incrementalMetrics.totalLoops*0.08;
     }
     ParametricSketch.evaluateDimensions(parametric);redrawSketch(document.querySelector(`[data-dbox="${loop.view}"] svg`),loop.view);updateSolverStatus();toast(`${mode==='reference'?'参考':'驱动'}线长 ${target.toFixed(2)} mm`);
+  }
+
+  let concentricPickA = null;
+  async function addCircleDim(kind) {
+    const loop=selectedStableLoop();
+    if(!loop||!loop.geometry||loop.geometry.type!=='circle'){toast('请先点选一个圆轮廓');return;}
+    const mode=document.getElementById('dimensionType').value;
+    const r=loop.geometry.radius;
+    const measured=kind==='diameter'?r*2:r;
+    const label=kind==='diameter'?'直径 ø（mm）':'半径 R（mm）';
+    const valueText=await askText(label, measured.toFixed(2), { numeric: true });if(valueText===null)return;
+    const target=Number(valueText);if(!Number.isFinite(target)||target<=0){toast('尺寸必须为大于零的数值');return;}
+    const refs=[ParametricSketch.loopRef(loop)];
+    const dim=ParametricSketch.addDimension(parametric,kind,refs,target,{mode:'symmetric',symmetric:0},{status:mode==='locked'?'locked':mode});
+    if(mode!=='reference'){
+      ParametricSketch.addConstraint(parametric,kind,refs,target,{locked:mode==='locked',source:dim.id});
+      const result=ParametricSketch.solve(parametric,{loopIds:[loop.id]});
+      if(!result.ok){parametric.constraints=parametric.constraints.filter(c=>c.source!==dim.id);parametric.dimensions=parametric.dimensions.filter(d=>d.id!==dim.id);updateSolverStatus(result);toast(`圆尺寸约束冲突：${result.conflicts.join(', ')}`);return;}
+      ParametricSketch.syncLoop(loop,sketch[loop.view][loop.legacyIndex]);
+      const dirty=ParametricSketch.markDirty(parametric,loop.id);incrementalMetrics.lastDirtyMs=dirty.elapsedMs;incrementalMetrics.dirtyLoops=dirty.loops.size;incrementalMetrics.totalLoops=Object.values(parametric.views).flat().length;
+    }
+    ParametricSketch.evaluateDimensions(parametric);redrawSketch(document.querySelector(`[data-dbox="${loop.view}"] svg`),loop.view);updateSolverStatus();
+    toast(`${mode==='reference'?'参考':'驱动'}${kind==='diameter'?'直径 ø':'半径 R'}${target.toFixed(2)} mm`);
+  }
+  function applyConcentricConstraint() {
+    const loop=selectedStableLoop();
+    if(!loop||!loop.geometry||loop.geometry.type!=='circle'){toast('请先点选一个圆');return;}
+    if(!concentricPickA||concentricPickA.id===loop.id){
+      concentricPickA=loop;
+      toast('已选第一圆，再点选另一圆后再次点「同心」');
+      return;
+    }
+    if(concentricPickA.view!==loop.view){toast('同心约束需在同一视图内');concentricPickA=null;return;}
+    const a=concentricPickA; concentricPickA=null;
+    const beforeA=a.vertices.map(v=>[v.x,v.y]);
+    const beforeB=loop.vertices.map(v=>[v.x,v.y]);
+    const refs=[ParametricSketch.loopRef(a),ParametricSketch.loopRef(loop)];
+    const created=ParametricSketch.addConstraint(parametric,'concentric',refs,null,{source:'manual'});
+    const result=ParametricSketch.solve(parametric,{loopIds:[a.id,loop.id]});
+    if(!result.ok){
+      a.vertices.forEach((v,i)=>{v.x=beforeA[i][0];v.y=beforeA[i][1];});
+      loop.vertices.forEach((v,i)=>{v.x=beforeB[i][0];v.y=beforeB[i][1];});
+      parametric.constraints=parametric.constraints.filter(c=>c.id!==created.id);
+      updateSolverStatus(result);toast('同心约束冲突，已回滚');return;
+    }
+    ParametricSketch.syncLoop(a,sketch[a.view][a.legacyIndex]);
+    ParametricSketch.syncLoop(loop,sketch[loop.view][loop.legacyIndex]);
+    redrawSketch(document.querySelector(`[data-dbox="${loop.view}"] svg`),loop.view);
+    updateSolverStatus(result);toast('同心约束已应用');
+  }
+  function linkFrontLeftHeightDims() {
+    const dims=parametric.dimensions||[];
+    const vert=dims.filter(d=>d.type==='verticalDistance'||d.type==='length');
+    const byView={front:[],left:[]};
+    vert.forEach(d=>{
+      const view=(d.refs&&d.refs[0]&&d.refs[0].view)||null;
+      if(view==='front'||view==='left') byView[view].push(d);
+    });
+    if(!byView.front.length||!byView.left.length){
+      const mk=view=>{
+        const loops=(parametric.views[view]||[]).slice().sort((a,b)=>b.vertices.length-a.vertices.length);
+        if(!loops.length) return null;
+        const vs=loops[0].vertices; if(vs.length<2) return null;
+        let lo=vs[0],hi=vs[0];
+        vs.forEach(v=>{if(v.y<lo.y)lo=v; if(v.y>hi.y)hi=v;});
+        const refs=[ParametricSketch.pointRef(loops[0],lo),ParametricSketch.pointRef(loops[0],hi)];
+        const val=Math.abs(hi.y-lo.y);
+        return ParametricSketch.addDimension(parametric,'verticalDistance',refs,val,{mode:'symmetric',symmetric:0},{status:'driving'});
+      };
+      const df=byView.front[0]||mk('front');
+      const dl=byView.left[0]||mk('left');
+      if(!df||!dl){toast('主视/左视缺少可用轮廓，无法联动高度');return;}
+      byView.front=[df]; byView.left=[dl];
+    }
+    const master=byView.front[0];
+    const val=master.value;
+    byView.left.forEach(d=>{
+      try{ ParametricSketch.setDimensionValue(parametric,d.id,val); }catch(e){}
+      d._linkedWith=master.id; master._linkedWith=d.id;
+    });
+    const result=ParametricSketch.solve(parametric,{});
+    ['front','left'].forEach(k=>{
+      (parametric.views[k]||[]).forEach(loop=>{
+        if(sketch[k]&&sketch[k][loop.legacyIndex]) ParametricSketch.syncLoop(loop,sketch[k][loop.legacyIndex]);
+        const svg=document.querySelector(`[data-dbox="${k}"] svg`); if(svg) redrawSketch(svg,k);
+      });
+    });
+    updateSolverStatus(result);
+    toast('已联动主视/左视高度尺寸 → ' + Number(val).toFixed(2) + ' mm');
   }
   function applyEdgeConstraint(type) {
     const loop=selectedStableLoop();if(!loop||!activeSketchEdgeRef){toast('先点选草图边线');return;}
@@ -4068,6 +4199,10 @@
 
   document.getElementById('buildBtn').onclick = buildFromViews;
   document.getElementById('addSketchDimensionBtn').onclick = addSelectedDimension;
+  const diaBtn=document.getElementById('addCircleDiameterBtn'); if(diaBtn) diaBtn.onclick=()=>addCircleDim('diameter');
+  const radBtn=document.getElementById('addCircleRadiusBtn'); if(radBtn) radBtn.onclick=()=>addCircleDim('radius');
+  const concBtn=document.getElementById('constrainConcentricBtn'); if(concBtn) concBtn.onclick=applyConcentricConstraint;
+  const linkH=document.getElementById('linkViewHeightBtn'); if(linkH) linkH.onclick=linkFrontLeftHeightDims;
   document.getElementById('constrainHorizontalBtn').onclick = () => applyEdgeConstraint('horizontal');
   document.getElementById('constrainVerticalBtn').onclick = () => applyEdgeConstraint('vertical');
   document.getElementById('toggleConstraintsBtn').onclick = e => { constraintsVisible=!constraintsVisible; e.currentTarget.textContent=constraintsVisible?'隐藏约束':'显示约束'; ['front','left','top'].forEach(k=>redrawSketch(document.querySelector(`[data-dbox="${k}"] svg`),k)); };
@@ -6199,7 +6334,7 @@
      用户把图纸上的尺寸标注填进表单，软件生成精确几何。
      比全自动图像识别可靠：人读图准，软件负责把参数变成几何。
      ============================================================ */
-  const drawingForm = { template: 'bracket', values: {}, groupsOpen: {}, sourceObjId: null };
+  const drawingForm = { template: 'bracket', values: {}, groupsOpen: {}, sourceObjId: null, sources: {}, genericChain: null };
   let drawingLivePreview = null; // 半透明三维预览，不进 objects 列表
   const MAT_DRAW_PREVIEW = new THREE.MeshStandardMaterial({
     color: 0x6aa88a, roughness: 0.55, metalness: 0.02, transparent: true, opacity: 0.38, depthWrite: false
@@ -6216,11 +6351,153 @@
     return (spec && spec.unit) || 'mm';
   }
 
+  function syncGenericBar() {
+    const bar = document.getElementById('dpGenericBar');
+    const isGen = drawingForm.template === 'generic';
+    if (bar) bar.style.display = isGen ? 'flex' : 'none';
+    const sel = document.getElementById('dpAddFeatureKind');
+    if (sel && window.FeatureCompose && !sel.dataset.ready) {
+      sel.innerHTML = FeatureCompose.kinds().filter(k => k.role !== 'base').map(k =>
+        '<option value="' + k.id + '">' + k.label + '</option>').join('');
+      sel.dataset.ready = '1';
+    }
+  }
+
+  function ensureGenericChain() {
+    if (!window.FeatureCompose) return null;
+    if (!drawingForm.genericChain) drawingForm.genericChain = FeatureCompose.createEmpty();
+    return drawingForm.genericChain;
+  }
+
+  function renderGenericForm(host) {
+    const chain = ensureGenericChain();
+    if (!chain) { host.innerHTML = '<div class="hint">FeatureCompose 未加载</div>'; return; }
+    const base = chain.base || { kind: 'baseCylinder', params: { dia: 88, h: 14 } };
+    let html = '';
+    html += '<div class="dp-fold" data-group="base"><button type="button" class="dp-hd">基体</button><div class="dp-body">';
+    html += '<div class="row" style="gap:6px;margin-bottom:5px"><label style="width:78px;font-size:11.5px">类型</label>'
+      + '<select data-gc-base-kind style="flex:1;font-size:11.5px">'
+      + '<option value="baseCylinder"' + (base.kind === 'baseCylinder' ? ' selected' : '') + '>圆柱基体</option>'
+      + '<option value="baseBox"' + (base.kind === 'baseBox' ? ' selected' : '') + '>方体基体</option>'
+      + '</select></div>';
+    const bp = base.params || {};
+    if (base.kind === 'baseBox') {
+      [['sx','长 X'],['sy','高 Y'],['sz','宽 Z']].forEach(([k,lab]) => {
+        html += '<div class="row" style="gap:6px;margin-bottom:5px"><label style="width:78px;font-size:11.5px">' + lab + '</label>'
+          + '<input type="number" data-gc-base="' + k + '" value="' + (bp[k] != null ? bp[k] : 0) + '" step="0.5" style="flex:1;font-size:11.5px"></div>';
+      });
+    } else {
+      html += '<div class="row" style="gap:6px;margin-bottom:5px"><label style="width:78px;font-size:11.5px">ø 直径</label>'
+        + '<input type="number" data-gc-base="dia" value="' + (bp.dia != null ? bp.dia : 88) + '" step="0.5" style="flex:1;font-size:11.5px"></div>';
+      html += '<div class="row" style="gap:6px;margin-bottom:5px"><label style="width:78px;font-size:11.5px">高度</label>'
+        + '<input type="number" data-gc-base="h" value="' + (bp.h != null ? bp.h : 14) + '" step="0.5" style="flex:1;font-size:11.5px"></div>';
+    }
+    if (base.bindingText) html += '<div class="dp-note" style="color:#2a6">' + base.bindingText + '</div>';
+    html += '</div></div>';
+
+    (chain.features || []).forEach((f, idx) => {
+      const meta = FeatureCompose.byId[f.kind] || { label: f.kind, defaults: {} };
+      const params = Object.assign({}, meta.defaults || {}, f.params || {});
+      html += '<div class="dp-fold" data-group="f' + idx + '"><button type="button" class="dp-hd">'
+        + (f.label || meta.label) + '<span style="color:var(--ink-3);font-weight:400">#' + (idx + 1) + '</span></button><div class="dp-body">';
+      if (f.bindingText || f.note) {
+        html += '<div class="dp-note" style="color:#2a">' + (f.bindingText || ('来源：' + f.note)) + '</div>';
+      }
+      Object.keys(params).forEach(k => {
+        if (typeof params[k] === 'boolean') {
+          html += '<div class="row" style="gap:6px;margin-bottom:5px"><label style="width:78px;font-size:11.5px">' + k + '</label>'
+            + '<select data-gc-f="' + idx + '" data-gc-k="' + k + '" style="flex:1;font-size:11.5px">'
+            + '<option value="true"' + (params[k] ? ' selected' : '') + '>是</option>'
+            + '<option value="false"' + (!params[k] ? ' selected' : '') + '>否</option></select></div>';
+        } else {
+          html += '<div class="row" style="gap:6px;margin-bottom:5px"><label style="width:78px;font-size:11.5px">' + k + '</label>'
+            + '<input type="number" data-gc-f="' + idx + '" data-gc-k="' + k + '" value="' + params[k] + '" step="0.5" style="flex:1;font-size:11.5px"></div>';
+        }
+      });
+      html += '<div style="display:flex;gap:5px;margin-top:4px">'
+        + '<button type="button" class="btn" data-gc-bind="' + idx + '" style="font-size:11px;flex:1">绑定标注</button>'
+        + '<button type="button" class="btn" data-gc-del="' + idx + '" style="font-size:11px">删除</button></div>';
+      html += '</div></div>';
+    });
+    host.innerHTML = html;
+
+    host.querySelectorAll('.dp-hd').forEach(btn => {
+      btn.addEventListener('click', () => btn.parentElement.classList.toggle('collapsed'));
+    });
+    host.querySelectorAll('[data-gc-base-kind]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        chain.base.kind = sel.value;
+        chain.base.params = Object.assign({}, FeatureCompose.byId[sel.value].defaults);
+        renderDrawingForm(); scheduleDrawPreview();
+      });
+    });
+    host.querySelectorAll('[data-gc-base]').forEach(inp => {
+      inp.addEventListener('input', () => {
+        chain.base.params = chain.base.params || {};
+        chain.base.params[inp.dataset.gcBase] = parseFloat(inp.value);
+        scheduleDrawPreview();
+      });
+    });
+    host.querySelectorAll('input[data-gc-f]').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const f = chain.features[Number(inp.dataset.gcF)];
+        if (!f) return;
+        f.params = f.params || {};
+        f.params[inp.dataset.gcK] = parseFloat(inp.value);
+        scheduleDrawPreview();
+      });
+    });
+    host.querySelectorAll('select[data-gc-f]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        const f = chain.features[Number(sel.dataset.gcF)];
+        if (!f) return;
+        f.params = f.params || {};
+        f.params[sel.dataset.gcK] = sel.value === 'true';
+        scheduleDrawPreview();
+      });
+    });
+    host.querySelectorAll('[data-gc-del]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        chain.features.splice(Number(btn.dataset.gcDel), 1);
+        renderDrawingForm(); scheduleDrawPreview();
+      });
+    });
+    host.querySelectorAll('[data-gc-bind]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const f = chain.features[Number(btn.dataset.gcBind)];
+        if (!f) return;
+        const raw = await askText('标注原文（如 ø52 / R15 / 30）', f.bindingText ? f.bindingText.replace(/^来自标注\s*/, '') : 'ø52');
+        if (raw === null) return;
+        const notes = DrawingParams.parseDrawingNotes(raw);
+        const ann = notes[0] || { text: raw, value: parseFloat(raw), kind: 'length' };
+        FeatureCompose.bindAnnotation(chain, { featureId: f.id }, ann);
+        // 同步到参数来源表，供固定模板路径也能显示
+        drawingForm.sources = drawingForm.sources || {};
+        drawingForm.sources[f.id] = DrawingParams.formatSource(ann);
+        renderDrawingForm(); scheduleDrawPreview();
+        toast('已绑定 ' + (f.bindingText || ''));
+      });
+    });
+  }
+
+
+  function drawingBuildInput() {
+    if (drawingForm.template === 'generic') {
+      return { chain: ensureGenericChain(), sources: drawingForm.sources };
+    }
+    return Object.assign({}, drawingForm.values, { sources: drawingForm.sources });
+  }
+
   function renderDrawingForm() {
     const host = document.getElementById('dpForm');
     if (!host) return;
     const tpl = DrawingParams.TEMPLATES[drawingForm.template];
     if (!tpl) return;
+    syncGenericBar();
+    if (drawingForm.template === 'generic') {
+      renderGenericForm(host);
+      return;
+    }
     const openNow = {};
     host.querySelectorAll('.dp-fold').forEach(el => {
       openNow[el.dataset.group] = !el.classList.contains('collapsed');
@@ -6247,12 +6524,17 @@
         const hint = spec.hint ? spec.hint + ' ' : '';
         const label = (tpl.labels && tpl.labels[k]) || spec.label;
         const title = spec.note || '';
+        const src = drawingForm.sources && drawingForm.sources[k];
+        const srcText = src ? (typeof src === 'string' ? src : (DrawingParams.formatSource ? DrawingParams.formatSource(src) : '')) : '';
         html += '<div class="row" style="gap:6px;margin-bottom:5px">'
           + '<label style="width:78px;font-size:11.5px" title="' + title + '">' + hint + label + '</label>'
           + '<input type="number" data-dp="' + k + '" value="' + val + '" step="0.5" '
           + 'min="' + spec.min + '" max="' + spec.max + '" title="' + title + '" style="flex:1;font-size:11.5px">'
           + '<span class="u" data-dp-unit="' + k + '" style="width:22px;font-size:10.5px">' + dpUnitText(spec, val) + '</span>'
           + '</div>';
+        if (srcText) {
+          html += '<div class="dp-note" style="margin:-2px 0 6px 84px;color:#2a6;font-size:10.5px">' + srcText + '</div>';
+        }
       });
       if (group.sideAxis) {
         const ax = drawingForm.values.sideHoleAxis || 'z';
@@ -6344,6 +6626,8 @@
     if (meta && meta.template && DrawingParams.TEMPLATES[meta.template]) {
       drawingForm.template = meta.template;
       drawingForm.values = Object.assign(DrawingParams.defaultsFor(meta.template), meta.values || {});
+      drawingForm.sources = Object.assign({}, meta.sources || {});
+      drawingForm.genericChain = meta.genericChain ? JSON.parse(JSON.stringify(meta.genericChain)) : (meta.template === 'generic' && window.FeatureCompose ? FeatureCompose.createEmpty() : null);
       drawingForm.sourceObjId = o.id;
     } else if (o.featureTree && o.featureTree.base) {
       // 无图纸元数据时，至少带回基体参数，模板保持当前
@@ -6371,7 +6655,7 @@
   function drawPreview() {
     const out = document.getElementById('dpPreview');
     if (!out) return;
-    const r = DrawingParams.build(drawingForm.template, drawingForm.values);
+    const r = DrawingParams.build(drawingForm.template, drawingBuildInput());
     if (!r.ok) {
       out.style.color = '#b4523a';
       out.textContent = r.errors.map(e => e.message).join('\n');
@@ -6489,7 +6773,7 @@
   function generateFromDrawing(opts) {
     opts = opts || {};
     const forceNew = !!opts.forceNew;
-    const r = DrawingParams.build(drawingForm.template, drawingForm.values);
+    const r = DrawingParams.build(drawingForm.template, drawingBuildInput());
     if (!r.ok) {
       toast('参数有问题：' + r.errors[0].message);
       clickTone('error');
@@ -6506,7 +6790,9 @@
     const drawingMeta = {
       template: drawingForm.template,
       values: Object.assign({}, drawingForm.values),
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
+      sources: Object.assign({}, drawingForm.sources || {}),
+      genericChain: drawingForm.template === 'generic' ? JSON.parse(JSON.stringify(drawingForm.genericChain || null)) : null
     };
 
     let rec = target;
@@ -6547,7 +6833,8 @@
       const params = Object.assign({}, f.params);
       const node = FeatureTree.addFeature(rec.featureTree, f.type, params);
       node.op = f.op;
-      node.label = f.note || node.label;
+      node.label = f.source || f.note || node.label;
+      if (f.source) node.source = f.source;
     });
 
     trackSolid(rec._baseSolid);
@@ -6651,12 +6938,42 @@
         drawingForm.values = DrawingParams.defaultsFor(tplSel.value);
         drawingForm.values.sideHoleAxis = 'z';
         drawingForm.groupsOpen = {};
+        if (tplSel.value === 'generic') {
+          drawingForm.genericChain = window.FeatureCompose ? FeatureCompose.createEmpty() : null;
+        }
         renderDrawingForm();
         drawPreview();
         const desc = document.getElementById('dpDesc');
         if (desc) desc.textContent = DrawingParams.TEMPLATES[tplSel.value].desc;
       };
     }
+
+    const addFeat = document.getElementById('dpAddFeature');
+    if (addFeat) addFeat.onclick = () => {
+      if (drawingForm.template !== 'generic') { toast('请先选择「通用特征组合」模板'); return; }
+      const chain = ensureGenericChain();
+      if (!chain) return;
+      const kind = (document.getElementById('dpAddFeatureKind') || {}).value || 'boss';
+      const meta = FeatureCompose.byId[kind];
+      chain.features.push({
+        id: 'f' + Date.now().toString(36),
+        kind: kind,
+        label: meta ? meta.label : kind,
+        params: Object.assign({}, meta && meta.defaults || {})
+      });
+      renderDrawingForm(); scheduleDrawPreview();
+    };
+    const sampleBtn = document.getElementById('dpSampleBracket');
+    if (sampleBtn) sampleBtn.onclick = () => {
+      if (!window.FeatureCompose) return;
+      drawingForm.template = 'generic';
+      drawingForm.genericChain = FeatureCompose.sampleBracket();
+      if (tplSel) tplSel.value = 'generic';
+      const desc = document.getElementById('dpDesc');
+      if (desc) desc.textContent = DrawingParams.TEMPLATES.generic.desc;
+      renderDrawingForm(); scheduleDrawPreview();
+      toast('已载入多特征支架样例（通用特征链）');
+    };
 
     document.querySelectorAll('#dpSteps [data-dp-step]').forEach(btn => {
       btn.addEventListener('click', () => showDpStep(parseInt(btn.dataset.dpStep, 10)));
@@ -6680,6 +6997,10 @@
     if (reset) reset.onclick = () => {
       drawingForm.values = DrawingParams.defaultsFor(drawingForm.template);
       drawingForm.values.sideHoleAxis = 'z';
+      drawingForm.sources = {};
+      if (drawingForm.template === 'generic' && window.FeatureCompose) {
+        drawingForm.genericChain = FeatureCompose.createEmpty();
+      }
       renderDrawingForm();
       drawPreview();
     };
@@ -6753,6 +7074,20 @@
         if (desc) desc.textContent = DrawingParams.TEMPLATES[template].desc;
       }
       Object.assign(drawingForm.values, picked.accepted);
+      drawingForm.sources = drawingForm.sources || {};
+      keys.forEach(k => {
+        const v = picked.accepted[k];
+        const spec = DrawingParams.SPECS[k];
+        const hint = (spec && spec.hint) || '';
+        const text = hint.indexOf('ø') >= 0 || hint.indexOf('R') >= 0 ? (hint.trim() + v) : String(v);
+        drawingForm.sources[k] = DrawingParams.formatSource({ text: text, value: v });
+      });
+      if (Array.isArray(result.dims)) {
+        result.dims.forEach(d => {
+          if (!d || !d.paramKey) return;
+          drawingForm.sources[d.paramKey] = DrawingParams.formatSource(d);
+        });
+      }
       renderDrawingForm();
       drawPreview();
       focusDrawingStep(2);
@@ -7301,12 +7636,18 @@
     const boxes = document.querySelectorAll('#nsResult input[data-ns-key]:checked');
     if (!boxes.length) { toast('没有勾选任何项'); return; }
     let count = 0;
+    drawingForm.sources = drawingForm.sources || {};
     boxes.forEach(function (cb) {
       const key = cb.dataset.nsKey;
       const val = parseFloat(cb.dataset.nsVal);
       if (!key || !Number.isFinite(val)) return;
       if (!DrawingParams.SPECS[key]) return;
       drawingForm.values[key] = val;
+      const spec = DrawingParams.SPECS[key];
+      const hint = (spec && spec.hint) || '';
+      const raw = (hint.indexOf('ø') >= 0 || /ø|φ|⌀/.test(hint)) ? ('ø' + val)
+        : (hint.indexOf('R') >= 0 ? ('R' + val) : String(val));
+      drawingForm.sources[key] = DrawingParams.formatSource({ text: raw, value: val });
       count++;
     });
     renderDrawingForm();

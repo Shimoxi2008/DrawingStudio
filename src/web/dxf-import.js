@@ -273,6 +273,50 @@
     const scale = 78 / span;
     const views = {};
     const keyOf = { front: 'front', side: 'left', top: 'top' };
+    // 孔心投影对齐：各视图中「内环」相对外环的偏移，按主视孔心对齐左右视，
+    // 避免仅按外轮廓包围盒中心对齐时孔心错位。
+    function loopCentroid(loop) {
+      let x = 0, y = 0;
+      loop.forEach(p => { x += p[0]; y += p[1]; });
+      return [x / loop.length, y / loop.length];
+    }
+    function nestInfo(loops) {
+      if (!loops.length) return null;
+      // 面积最大者当外环
+      const areas = loops.map((l, i) => {
+        let a = 0;
+        for (let k = 0, j = l.length - 1; k < l.length; j = k++) a += l[j][0] * l[k][1] - l[k][0] * l[j][1];
+        return { i, area: Math.abs(a / 2), c: loopCentroid(l) };
+      }).sort((a, b) => b.area - a.area);
+      const outer = areas[0];
+      const holes = areas.slice(1).filter(x => x.area < outer.area * 0.85);
+      return { outer, holes };
+    }
+    const infoF = nestInfo(local.front);
+    const infoS = nestInfo(local.side);
+    if (infoF && infoS && infoF.holes.length && infoS.holes.length) {
+      // 主视孔心相对外环的 dy 应对齐左视孔心相对外环的 dy（高平齐的孔心）
+      const fh = infoF.holes[0].c, fo = infoF.outer.c;
+      const sh = infoS.holes[0].c, so = infoS.outer.c;
+      const dyF = fh[1] - fo[1];
+      const dyS = sh[1] - so[1];
+      const corr = dyF - dyS;
+      if (Math.abs(corr) > 1e-6) {
+        local.side = local.side.map(l => l.map(p => [p[0], p[1] + corr]));
+      }
+    }
+    const infoT = nestInfo(local.top);
+    if (infoF && infoT && infoF.holes.length && infoT.holes.length) {
+      const fh = infoF.holes[0].c, fo = infoF.outer.c;
+      const th = infoT.holes[0].c, to = infoT.outer.c;
+      const dxF = fh[0] - fo[0];
+      const dxT = th[0] - to[0];
+      const corr = dxF - dxT;
+      if (Math.abs(corr) > 1e-6) {
+        local.top = local.top.map(l => l.map(p => [p[0] + corr, p[1]]));
+      }
+    }
+
     Object.keys(keyOf).forEach(k => {
       if (!local[k].length) return;
       views[keyOf[k]] = local[k].map(l => l.map(p => [
@@ -294,8 +338,19 @@
     return m ? parseFloat(m[1]) : null;
   }
 
+  function classifyDimText(text, value) {
+    const s = String(text || '');
+    if (/[øφ⌀Φ]|直径/.test(s)) return { kind: 'diameter', value: value };
+    if (/\bR\s*\d/i.test(s) || /^R/i.test(s.trim())) return { kind: 'radius', value: value };
+    if (/高|厚|H\b/i.test(s)) return { kind: 'height', value: value };
+    if (/宽|W\b/i.test(s)) return { kind: 'width', value: value };
+    if (/长|L\b/i.test(s)) return { kind: 'length', value: value };
+    return { kind: 'length', value: value };
+  }
+
   function collectDimensions(ents) {
     const out = [];
+    let seq = 0;
     ents.forEach(e => {
       if (!e || (e.type !== 'DIMENSION' && e.type !== 'TEXT' && e.type !== 'MTEXT')) return;
       if (e.layer === 'TITLE' || e.layer === 'FRAME') return;
@@ -304,18 +359,25 @@
       if (e.type !== 'DIMENSION' && !text) return;
       if (e.type !== 'DIMENSION' && text.length > 48) return;
       if (!text && value == null) return;
+      const cls = classifyDimText(text, value);
       out.push({
+        id: 'dxf-dim-' + (++seq),
         type: e.type,
+        entity: e.type,
         text: text,
-        value: value,
+        value: cls.value,
+        kind: cls.kind,
+        driving: e.type === 'DIMENSION' && Number.isFinite(cls.value),
         x: Number.isFinite(e.x) ? e.x : null,
-        y: Number.isFinite(e.y) ? e.y : null
+        y: Number.isFinite(e.y) ? e.y : null,
+        x2: Number.isFinite(e.x2) ? e.x2 : null,
+        y2: Number.isFinite(e.y2) ? e.y2 : null
       });
     });
     return out;
   }
 
-  const api = { parse };
+  const api = { parse, collectDimensions, classifyDimText };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DxfImport = api;
 })(typeof window === 'object' ? window : globalThis);

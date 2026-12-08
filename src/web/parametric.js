@@ -46,6 +46,7 @@
   function loopRecord(model, view, loopIndex) { return model.views[view]?.find(x=>x.legacyIndex===loopIndex)||null; }
   function edgeId(loop, aId, bId) { return `edge:${loop.id}:${[aId,bId].sort().join(':')}`; }
   function pointRef(loop, vertex) { return {kind:'point',id:vertex.id,loopId:loop.id,view:loop.view}; }
+  function loopRef(loop) { return {kind:'loop',id:loop.id,loopId:loop.id,view:loop.view}; }
   function edgeRef(loop, a, b) { return {kind:'edge',id:edgeId(loop,a.id,b.id),loopId:loop.id,view:loop.view,a:a.id,b:b.id}; }
   function resolvePoint(model, ref) {
     const loop=(model.views[ref.view]||[]).find(x=>x.id===ref.loopId); if(!loop)return null;
@@ -123,6 +124,7 @@
       if(c.type==='perpendicular'&&e0&&e1){const ax=e0.b.x-e0.a.x,ay=e0.b.y-e0.a.y,bx=e1.b.x-e1.a.x,by=e1.b.y-e1.a.y;return ax*bx+ay*by;}
       if(c.type==='collinear'&&e0&&e1){const ax=e0.b.x-e0.a.x,ay=e0.b.y-e0.a.y,bx=e1.a.x-e0.a.x,by=e1.a.y-e0.a.y;return ax*by-ay*bx;}
       if(c.type==='midpoint'&&e0&&p1)return Math.hypot((e0.a.x+e0.b.x)/2-p1.x,(e0.a.y+e0.b.y)/2-p1.y);
+      if(c.type==='concentric'&&r[0]&&r[1]){const a=resolveLoop(model,r[0]),b=resolveLoop(model,r[1]);if(a?.geometry?.type==='circle'&&b?.geometry?.type==='circle')return Math.hypot(a.geometry.center.x-b.geometry.center.x,a.geometry.center.y-b.geometry.center.y);}
       if(c.type==='symmetric'&&e0&&e1){const a=e0.a,b=e0.b,c0=e1.a,d=e1.b;return Math.hypot((a.x+b.x-c0.x-d.x)/2,(a.y+b.y-c0.y-d.y)/2);}
       return NaN;
     };
@@ -138,6 +140,7 @@
       if(c.type==='fixed'&&e){e.a.fixedTarget=e.a.fixedTarget||{x:e.a.x,y:e.a.y};e.b.fixedTarget=e.b.fixedTarget||{x:e.b.x,y:e.b.y};e.a.x=e.a.fixedTarget.x;e.a.y=e.a.fixedTarget.y;e.b.x=e.b.fixedTarget.x;e.b.y=e.b.fixedTarget.y;return true;}
       if(c.type==='angle'&&e&&e2&&Number.isFinite(c.value)){const base=e,rot=e2,mid={x:(rot.a.x+rot.b.x)/2,y:(rot.a.y+rot.b.y)/2};const dx=base.b.x-base.a.x,dy=base.b.y-base.a.y,baseAngle=Math.atan2(dy,dx)+c.value*Math.PI/180,len=Math.hypot(rot.b.x-rot.a.x,rot.b.y-rot.a.y)/2;rot.a.x=mid.x-Math.cos(baseAngle)*len;rot.a.y=mid.y-Math.sin(baseAngle)*len;rot.b.x=mid.x+Math.cos(baseAngle)*len;rot.b.y=mid.y+Math.sin(baseAngle)*len;return true;}
       if(c.type==='midpoint'&&e&&p2){p2.x=(e.a.x+e.b.x)/2;p2.y=(e.a.y+e.b.y)/2;return true;}
+      if(c.type==='concentric'&&r[0]&&r[1]){const a=resolveLoop(model,r[0]),b=resolveLoop(model,r[1]);if(a?.geometry?.type==='circle'&&b?.geometry?.type==='circle'){const mx=(a.geometry.center.x+b.geometry.center.x)/2,my=(a.geometry.center.y+b.geometry.center.y)/2;a.geometry.center.x=mx;a.geometry.center.y=my;b.geometry.center.x=mx;b.geometry.center.y=my;[a,b].forEach(loop=>{const g=loop.geometry;loop.vertices.forEach((v,i)=>{const ang=i/loop.vertices.length*Math.PI*2-Math.PI/2;v.x=g.center.x+g.radius*Math.cos(ang);v.y=g.center.y+g.radius*Math.sin(ang);});});return true;}}
       if((c.type==='parallel'||c.type==='perpendicular')&&e&&e2){const a=e.a,b=e.b,mid={x:(e2.a.x+e2.b.x)/2,y:(e2.a.y+e2.b.y)/2};let dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1;let ex=e2.b.x-e2.a.x,ey=e2.b.y-e2.a.y;if(c.type==='perpendicular'){const t=dx;dx=-dy;dy=t;}const el=Math.hypot(ex,ey)||1;ex=dx/el*L/2;ey=dy/el*L/2;e2.a.x=mid.x-ex;e2.a.y=mid.y-ey;e2.b.x=mid.x+ex;e2.b.y=mid.y+ey;return true;}
       return false;
     };
@@ -166,5 +169,5 @@
   }
   function syncLoop(loopRec, loopArray) { if(loopRec && loopArray)loopRec.vertices.forEach((v,i)=>{if(loopArray[i]){v.x=loopArray[i][0];v.y=loopArray[i][1];}}); }
   function exportState(model) { return copy(model); }
-  global.ParametricSketch={createModel,migrate,attachLoop,loopRecord,pointRef,edgeRef,resolvePoint,resolveEdge,addConstraint,addDimension,setDimensionValue,setDimensionStatus,evaluateDimensions,solve,markDirty,syncLoop,exportState};
+  global.ParametricSketch={createModel,migrate,attachLoop,loopRecord,pointRef,edgeRef,loopRef,resolvePoint,resolveEdge,resolveLoop,addConstraint,addDimension,setDimensionValue,setDimensionStatus,evaluateDimensions,solve,markDirty,syncLoop,exportState};
 })(window);

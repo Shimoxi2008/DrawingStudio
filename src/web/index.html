@@ -380,8 +380,12 @@
       <button class="btn" id="clearDraw">清空草图</button>
       <button class="btn" id="coneBtn" title="画一个带孔的板作为示例">示例：带孔板</button>
       <label style="font-size:12px">尺寸类型</label><select id="dimensionType"><option value="reference">参考尺寸</option><option value="driving">驱动尺寸</option><option value="locked">锁定约束</option></select>
-      <button class="btn" id="addSketchDimensionBtn" title="选中草图边后添加其长度尺寸">添加线长</button>
+      <button class="btn" id="addSketchDimensionBtn" title="选中边则加线长；选中圆则加直径">添加尺寸</button>
+      <button class="btn" id="addCircleDiameterBtn" title="对选中圆添加直径驱动尺寸">直径</button>
+      <button class="btn" id="addCircleRadiusBtn" title="对选中圆添加半径驱动尺寸">半径</button>
       <button class="btn" id="constrainHorizontalBtn">水平</button><button class="btn" id="constrainVerticalBtn">垂直</button>
+      <button class="btn" id="constrainConcentricBtn" title="两圆同心：先选一圆，再点另一圆后点此按钮">同心</button>
+      <button class="btn" id="linkViewHeightBtn" title="把主视与左视的同向高度尺寸联动">三视高度联动</button>
       <button class="btn" id="toggleConstraintsBtn">隐藏约束</button>
       <select id="solverPerfMode" title="求解范围"><option value="incremental">增量</option><option value="full">全量参考</option></select>
       <select id="sketchTool" title="草图工具"><option value="polyline">折线</option><option value="arc">圆弧</option><option value="rectangle">矩形</option><option value="centerRect">中心矩形</option><option value="circle">圆</option><option value="polygon">正多边形</option></select>
@@ -760,7 +764,12 @@
             <label style="width:44px;font-size:11.5px">模板</label>
             <select id="dpTemplate" style="flex:1;font-size:11.5px"></select>
           </div>
-          <div class="hint" id="dpDesc" style="margin:0 0 8px;font-size:10.5px">按底座、立柱、顶套、孔、槽分组。填 0 表示不做这个特征。</div>
+          <div class="hint" id="dpDesc" style="margin:0 0 8px;font-size:10.5px">按底座、立柱、顶套、孔、槽分组。填 0 表示不做这个特征。也可选「通用特征组合」自由声明特征链。</div>
+          <div id="dpGenericBar" style="display:none;gap:5px;margin-bottom:6px;flex-wrap:wrap">
+            <select id="dpAddFeatureKind" style="flex:1;min-width:120px;font-size:11.5px" title="添加特征"></select>
+            <button class="btn" id="dpAddFeature" type="button" style="font-size:11.5px">添加特征</button>
+            <button class="btn" id="dpSampleBracket" type="button" style="font-size:11.5px" title="多特征支架样例">支架样例</button>
+          </div>
           <div id="dpForm" style="padding-right:2px"></div>
           <div style="display:flex;gap:5px;margin-top:4px">
             <button class="btn" id="dpBackNotes" type="button">上一步</button>
@@ -860,6 +869,7 @@
 <script src="memory-kit.js"></script>
 <script src="project-file.js"></script>
 <script src="drawing-params.js"></script>
+<script src="feature-compose.js"></script>
 <script src="note-smart.js"></script>
 <script src="drawing-geometry.js"></script>
 <script src="splash.js"></script>

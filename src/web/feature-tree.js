@@ -43,6 +43,7 @@
   const TYPE_LABEL = {
     base: '基础形体',
     hole: '孔',
+    blindHole: '盲孔',
     counterbore: '沉头孔',
     countersinkCyl: '沉孔',
     keyway: '键槽',
@@ -60,6 +61,7 @@
   const TYPE_OP = {
     base: null,
     hole: 'subtract',
+    blindHole: 'subtract',
     counterbore: 'subtract',
     countersinkCyl: 'subtract',
     keyway: 'subtract',
