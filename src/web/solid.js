@@ -81,6 +81,15 @@
     return solid.transform(mat4ToArray(UP_FIX));
   }
 
+  /* 孔类工具体在 toYUp 之后轴线沿 Y。绕原点转到 X 或 Z，再由调用方平移到 pos。
+     x：水平，沿长度；z：水平，沿宽度；y 或缺省：竖直。 */
+  function orientHoleAxis(tool, axis) {
+    const a = String(axis || 'y').toLowerCase();
+    if (a === 'x') return tool.transform(mat4ToArray(new THREE.Matrix4().makeRotationZ(-Math.PI / 2)));
+    if (a === 'z') return tool.transform(mat4ToArray(new THREE.Matrix4().makeRotationX(Math.PI / 2)));
+    return tool;
+  }
+
   const Solid = {
     ready: false,
     error: null,
@@ -207,7 +216,8 @@
       const cyl = (dia, h, seg) => M.cylinder(Math.max(0.1, h), Math.max(0.05, dia / 2), Math.max(0.05, dia / 2), seg || 40, true);
 
       switch (kind) {
-        /* 通孔：圆柱穿透 */
+        /* 通孔 / 盲孔：圆柱；blind 由 applyFeature 控制是否加长打穿 */
+        case 'blindHole':
         case 'hole': {
           tool = cyl(p.dia, p.depth, 40);
           break;
@@ -227,6 +237,20 @@
           const headH = Math.min(p.headDepth, p.depth * 0.5);
           const bore = cyl(p.headDia, headH, 40);
           tool = body.add(bore.translate([0, 0, p.depth / 2 - headH / 2]));
+          break;
+        }
+        /* 锥形沉头：直孔 + 锥头（角度默认 90°）；无 headDepth 时按角度推算 */
+        case 'countersink': {
+          const body = cyl(p.dia, p.depth, 40);
+          const headDia = Math.max(p.dia || 1, p.headDia || (p.dia || 10) * 1.8);
+          let headH = p.headDepth;
+          if (!(headH > 0)) {
+            const ang = Math.max(20, Math.min(160, p.angle || 90)) * Math.PI / 180;
+            headH = ((headDia - (p.dia || 10)) / 2) / Math.tan(ang / 2);
+          }
+          headH = Math.max(0.2, Math.min(headH, p.depth * 0.8));
+          const head = M.cylinder(headH, p.dia / 2, headDia / 2, 40, true);
+          tool = body.add(head.translate([0, 0, p.depth / 2 - headH / 2]));
           break;
         }
         /* 锥台（回转体）：底径/顶径/高，作为 union 工具体。
@@ -277,27 +301,73 @@
             .transform(mat4ToArray(new THREE.Matrix4().makeRotationX(-Math.PI / 2)));
           break;
         }
-        /* 边倒角：45° 楔形，切掉一条竖棱。
-           manifold 里 X=长、Y=宽、Z=高；toYUp 后 (x,y,z)→(x,z,-y)。
-           要让切口位于实体的 (minX,minZ) 竖棱上，剖面必须向 +X/+Y（→ +X/-Z）方向展开。 */
+        /* 边倒角：
+           edge=vertical → 竖棱 45° 楔形切削；
+           edge=top/bottom → 回转体外缘环带楔（大圆柱减锥台），视觉可信的环形倒角余料。 */
         case 'chamfer': {
           const c = Math.max(0.1, p.size);
-          const H = Math.max(0.2, p.length);
-          const tri = new CS([[[0, 0], [c, 0], [0, c]]]);
-          tool = M.extrude(tri, H, 0, 0, [1, 1], true);
+          const edge = String(p.edge || 'vertical').toLowerCase();
+          if (edge === 'top' || edge === 'bottom') {
+            const dia = Math.max(c * 4, p.dia || p.outerDia || 40);
+            const R = dia / 2;
+            const outer = M.cylinder(c, R + 0.05, R + 0.05, 48, true);
+            const keep = M.cylinder(c, R, Math.max(0.05, R - c), 48, true);
+            tool = outer.subtract(keep);
+            if (edge === 'bottom') {
+              tool = tool.transform(mat4ToArray(new THREE.Matrix4().makeRotationX(Math.PI)));
+            }
+          } else {
+            const H = Math.max(0.2, p.length || 10);
+            const tri = new CS([[[0, 0], [c, 0], [0, c]]]);
+            tool = M.extrude(tri, H, 0, 0, [1, 1], true);
+          }
           break;
         }
-        /* 边圆角：圆柱轴沿 Z（高度），圆心在棱内侧 r 处 */
+        /* 边圆角：
+           edge=vertical → 竖棱「方减圆」余料；
+           edge=top/bottom → r×r 环带减 1/4 圆环（revolve 扇形；失败则退锥台近似）。 */
         case 'fillet': {
-          const r = Math.max(0.1, p.radius);
-          const H = Math.max(0.2, p.length);
-          // 要去掉的是「角上 r×r 方块减去圆盘」那一块，即圆角外的余料：
-          // 方块朝 +X/+Y 展开（toYUp 后即世界 +X/-Z，与 chamfer 楔形同向，指向材料内部），
-          // 圆盘圆心在 (r, r)，与两条直边相切。
-          // 顺序不能反：圆柱减方块得到的是 3/4 圆盘，切下去是凹口而不是圆角。
-          const boxTool = M.cube([r, r, H], true).translate([r / 2, r / 2, 0]);
-          const cylTool = M.cylinder(H, r, r, 32, true).translate([r, r, 0]);
-          tool = boxTool.subtract(cylTool);
+          const r = Math.max(0.1, (p.radius != null ? p.radius : p.r) || 1);
+          const edge = String(p.edge || 'vertical').toLowerCase();
+          if (edge === 'top' || edge === 'bottom') {
+            const dia = Math.max(r * 4, p.dia || p.outerDia || 40);
+            const R = dia / 2;
+            const outer = M.cylinder(r, R + 0.02, R + 0.02, 48, true);
+            const innerR = Math.max(0.05, R - r);
+            const inner = M.cylinder(r + 0.04, innerR, innerR, 48, true);
+            const band = outer.subtract(inner);
+            let core = null;
+            try {
+              if (typeof M.revolve === 'function' && CS) {
+                const cx = R - r;
+                const cy = -r / 2;
+                const segs = 14;
+                const pts = [[cx, cy]];
+                for (let i = 0; i <= segs; i++) {
+                  const a = (i / segs) * (Math.PI / 2);
+                  pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+                }
+                const section = new CS([pts]);
+                core = M.revolve(section, 48);
+              }
+            } catch (e) { core = null; }
+            if (core && !(core.status && core.status() !== 'NoError')) {
+              tool = band.subtract(core);
+              try { if (core.delete) core.delete(); } catch (e) {}
+            } else {
+              const keep = M.cylinder(r, R, Math.max(0.05, R - r), 48, true);
+              tool = outer.subtract(keep);
+            }
+            if (edge === 'bottom') {
+              tool = tool.transform(mat4ToArray(new THREE.Matrix4().makeRotationX(Math.PI)));
+            }
+          } else {
+            const H = Math.max(0.2, p.length || 10);
+            // 方块朝 +X/+Y 展开（toYUp 后即世界 +X/-Z），圆盘圆心在 (r,r)
+            const boxTool = M.cube([r, r, H], true).translate([r / 2, r / 2, 0]);
+            const cylTool = M.cylinder(H, r, r, 32, true).translate([r, r, 0]);
+            tool = boxTool.subtract(cylTool);
+          }
           break;
         }
         default:
@@ -309,6 +379,9 @@
       // 工具体在 manifold 的 Z-up 空间里构造（高度沿 Z，与 make() 一致），
       // 这里统一转成 Y-up 世界坐标，再平移到 pos —— 与 make() 的处理完全相同。
       tool = toYUp(tool);
+      if (kind === 'hole' || kind === 'blindHole' || kind === 'counterbore' || kind === 'countersinkCyl' || kind === 'countersink') {
+        tool = orientHoleAxis(tool, p.axis);
+      }
       tool = tool.translate([pos[0], pos[1], pos[2]]);
       return tool;
     },
@@ -328,20 +401,36 @@
 
       // 相对定位：默认把特征贴到包围盒的对应位置
       if (params.relative !== false) {
-        if (kind === 'hole' || kind === 'counterbore' || kind === 'countersinkCyl') {
-          if (!Number.isFinite(pos[0])) pos[0] = cen[0];
-          if (!Number.isFinite(pos[2])) pos[2] = cen[2];
-          // 没给 pos、或给了 pos 但 Y 留空：从顶面往下钻。
-          // 工具体以 pos 为中心，因此深度定下来后要把中心下移 depth/2，
-          // 否则孔会从顶面往下只切一半，甚至整个浮在零件上方。
-          const fromTop = params.posExplicit ? !Number.isFinite(pos[1]) : true;
-          if (fromTop) {
-            params.depth = Math.max(params.depth || 0, size[1] + 4);
-            pos[1] = bb.max[1] - params.depth / 2;
+        if (kind === 'hole' || kind === 'blindHole' || kind === 'counterbore' || kind === 'countersinkCyl' || kind === 'countersink') {
+          const axis = String(params.axis || 'y').toLowerCase();
+          params.axis = axis === 'x' || axis === 'z' ? axis : 'y';
+          // blind / through:false：不得自动把 depth 拉长打穿
+          const autoThrough = params.through !== false && !params.blind && kind !== 'blindHole';
+          if (params.axis === 'y') {
+            if (!Number.isFinite(pos[0])) pos[0] = cen[0];
+            if (!Number.isFinite(pos[2])) pos[2] = cen[2];
+            // 没给 pos、或给了 pos 但 Y 留空：从顶面往下钻。
+            // 工具体以 pos 为中心，因此深度定下来后要把中心下移 depth/2，
+            // 否则孔会从顶面往下只切一半，甚至整个浮在零件上方。
+            const fromTop = params.posExplicit ? !Number.isFinite(pos[1]) : true;
+            if (fromTop) {
+              if (autoThrough) params.depth = Math.max(params.depth || 0, size[1] + 4);
+              pos[1] = bb.max[1] - params.depth / 2;
+            } else {
+              // 显式给了中心：通孔才加长；盲孔保持给定 depth
+              const need = (bb.max[1] - pos[1]) * 2 + size[1] + 4;
+              if (autoThrough) params.depth = Math.max(params.depth || 0, need);
+            }
           } else {
-            // 显式给了中心：位置不动，只保证深度足以穿透零件
-            const need = (bb.max[1] - pos[1]) * 2 + size[1] + 4;
-            params.depth = Math.max(params.depth || 0, need);
+            // 水平孔：沿 X 或 Z 钻通，不要再按竖直孔去加长 Y 向深度。
+            const ax = params.axis === 'x' ? 0 : 2;
+            [0, 1, 2].forEach(i => { if (!Number.isFinite(pos[i])) pos[i] = cen[i]; });
+            if (!params.posExplicit) {
+              if (autoThrough) params.depth = Math.max(params.depth || 0, size[ax] + 4);
+              pos[ax] = bb.max[ax] - params.depth / 2;
+            } else {
+              if (autoThrough) params.depth = Math.max(params.depth || 0, size[ax] + 4);
+            }
           }
         } else if (kind === 'keyway') {
           if (!params.posExplicit) {
@@ -361,10 +450,25 @@
             pos[2] = cen[2];
           }
         } else if (kind === 'chamfer' || kind === 'fillet') {
-          if (!params.posExplicit) {
+          if (kind === 'fillet' && params.radius == null && params.r != null) params.radius = params.r;
+          const edge = String(params.edge || 'vertical').toLowerCase();
+          const cut = kind === 'fillet'
+            ? Math.max(0.1, params.radius != null ? params.radius : (params.r || 3))
+            : Math.max(0.1, params.size || 2);
+          if (edge === 'top' || edge === 'bottom') {
+            // 回转体外缘：用包围盒 XY 较大边估外径，环带贴顶/底
+            const od = Math.max(size[0], size[2]);
+            params.dia = params.dia || params.outerDia || od;
+            params.outerDia = params.dia;
+            params.length = params.length || cut;
+            if (!params.posExplicit) {
+              pos[0] = cen[0];
+              pos[2] = cen[2];
+              pos[1] = edge === 'top' ? (bb.max[1] - cut / 2) : (bb.min[1] + cut / 2);
+            }
+          } else if (!params.posExplicit) {
             params.length = params.length || size[1];
-            // 剖面在 +X/+Y 展开，toYUp 后 Y→-Z，故 Z 方向落在 pos.z - c .. pos.z
-            // 要让切口落在 (minX, maxZ) 这条竖棱内侧，pos 取该棱
+            // 剖面在 +X/+Y 展开，toYUp 后 Y→-Z；切口落在 (minX, maxZ) 竖棱内侧
             pos[0] = bb.min[0];
             pos[1] = cen[1];
             pos[2] = bb.max[2];

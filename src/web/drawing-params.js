@@ -17,7 +17,8 @@
     /* 底座 */
     baseDia: { label: '底座直径', unit: 'mm', min: 1, max: 2000, def: 88, hint: 'ø' },
     baseThk: { label: '底座厚度', unit: 'mm', min: 0.5, max: 500, def: 14 },
-    earRadius: { label: '耳部圆角', unit: 'mm', min: 0.5, max: 500, def: 15, hint: 'R' },
+    earRadius: { label: '左耳圆角', unit: 'mm', min: 0, max: 500, def: 15, hint: 'R', note: '0 表示不做耳' },
+    earRadiusRight: { label: '右耳圆角', unit: 'mm', min: 0, max: 500, def: 0, hint: 'R', note: '0 表示与左耳相同' },
     holeSpacing: { label: '孔中心距', unit: 'mm', min: 1, max: 2000, def: 65 },
     /* 中间柱与顶套 */
     postDia: { label: '立柱直径', unit: 'mm', min: 1, max: 1000, def: 38, hint: 'ø' },
@@ -33,10 +34,10 @@
     lugHeight: { label: '支耳高度', unit: 'mm', min: 0, max: 500, def: 21 },
     lugOffset: { label: '支耳中心距', unit: 'mm', min: 0, max: 1000, def: 44, hint: '半径方向' },
     /* 键槽 */
-    keywayWidth: { label: '键槽宽', unit: 'mm', min: 0, max: 200, def: 16 },
-    keywayDepth: { label: '键槽深', unit: 'mm', min: 0, max: 200, def: 10 },
-    /* 侧开口 */
-    slotWidth: { label: '开口槽宽', unit: 'mm', min: 0, max: 300, def: 30 },
+    keywayWidth: { label: '键槽宽', unit: 'mm', min: 0, max: 200, def: 0, note: '0 表示不做键槽' },
+    keywayDepth: { label: '键槽深', unit: 'mm', min: 0, max: 200, def: 0, note: '0 表示不做键槽' },
+    /* 侧开口：宽度直接决定切口在 Z 向的开口，0 表示不切 */
+    slotWidth: { label: '开口槽宽', unit: 'mm', min: 0, max: 300, def: 0, note: '0 表示不做开口槽' },
     /* 矩形法兰端盖（中心通孔复用上面的 boreDia，默认值由模板的 defaults 覆盖）
        尺寸默认值来自图纸识别（2026-12-07，置信度中等）：长 X / 宽 Z / 高 Y */
     plateLen: { label: '底板长', unit: 'mm', min: 2, max: 2000, def: 116, hint: 'X' },
@@ -62,33 +63,63 @@
   const TEMPLATES = {
     bracket: {
       name: '支架（法兰立柱）',
-      desc: '圆形底座 + 立柱 + 顶套 + 支耳，带中心通孔与侧孔',
-      keys: ['baseDia', 'baseThk', 'earRadius', 'holeSpacing', 'postDia', 'postHeight',
+      desc: '圆底座带左右耳、立柱、顶套和孔。键槽与开口槽默认关闭；侧面通孔沿水平方向',
+      keys: ['baseDia', 'baseThk', 'earRadius', 'earRadiusRight', 'holeSpacing', 'postDia', 'postHeight',
         'bossDia', 'bossHeight', 'boreDia', 'sideHoleDia', 'baseHoleDia',
-        'lugDia', 'lugHeight', 'lugOffset', 'keywayWidth', 'keywayDepth', 'slotWidth']
+        'lugDia', 'lugHeight', 'lugOffset', 'keywayWidth', 'keywayDepth', 'slotWidth'],
+      groups: [
+        { id: 'base', title: '底座', keys: ['baseDia', 'baseThk', 'earRadius', 'earRadiusRight', 'holeSpacing'] },
+        { id: 'post', title: '立柱', keys: ['postDia', 'postHeight'] },
+        { id: 'boss', title: '顶套', keys: ['bossDia', 'bossHeight'] },
+        { id: 'holes', title: '孔', keys: ['boreDia', 'sideHoleDia', 'baseHoleDia'], sideAxis: true },
+        { id: 'lug', title: '支耳', keys: ['lugDia', 'lugHeight', 'lugOffset'] },
+        { id: 'slots', title: '键槽 / 开口槽', keys: ['keywayWidth', 'keywayDepth', 'slotWidth'], optional: true }
+      ]
     },
     flange: {
       name: '法兰盘',
       desc: '圆盘 + 中心孔 + 均布螺栓孔',
-      keys: ['baseDia', 'baseThk', 'boreDia', 'boltCount', 'boltCircle', 'boltDia']
+      keys: ['baseDia', 'baseThk', 'boreDia', 'boltCount', 'boltCircle', 'boltDia'],
+      groups: [
+        { id: 'base', title: '盘体', keys: ['baseDia', 'baseThk'] },
+        { id: 'holes', title: '孔', keys: ['boreDia', 'boltCount', 'boltCircle', 'boltDia'] }
+      ]
     },
     shaft: {
       name: '阶梯轴',
-      desc: '两段圆柱 + 键槽',
+      desc: '两段圆柱，键槽默认关闭（宽和深都大于 0 才切）',
       keys: ['postDia', 'postHeight', 'bossDia', 'bossHeight', 'keywayWidth', 'keywayDepth'],
       // 这两个参数名沿用了支架模板，阶梯轴里是两段轴，界面按轴段叫
       labels: {
         postDia: '轴段1 直径', postHeight: '轴段1 长度',
         bossDia: '轴段2 直径', bossHeight: '轴段2 长度',
         keywayWidth: '键槽宽', keywayDepth: '键槽深'
-      }
+      },
+      groups: [
+        { id: 'seg1', title: '轴段 1', keys: ['postDia', 'postHeight'] },
+        { id: 'seg2', title: '轴段 2', keys: ['bossDia', 'bossHeight'] },
+        { id: 'slots', title: '键槽', keys: ['keywayWidth', 'keywayDepth'], optional: true }
+      ]
     },
     rectFlange: {
       name: '矩形法兰端盖',
-      desc: '矩形底板（四角圆角）+ 四角孔 + 中心凸台，带贯穿通孔、顶部沉孔、顶面小槽与凸台顶倒角',
+      desc: '矩形底板（四角圆角）+ 四角孔 + 中心凸台，带贯穿通孔、顶部沉孔与凸台顶倒角。顶面槽填 0 则不做',
       keys: ['plateLen', 'plateWid', 'plateThk', 'cornerR', 'cornerHoleDia', 'cornerSpanX', 'cornerSpanY',
         'bossOD', 'bossH', 'boreDia', 'cboreDia', 'cboreDepth', 'slotLen', 'slotW', 'slotD', 'chamfer'],
-      defaults: { boreDia: 40 }
+      defaults: { boreDia: 40 },
+      groups: [
+        { id: 'base', title: '底板', keys: ['plateLen', 'plateWid', 'plateThk', 'cornerR'] },
+        { id: 'boss', title: '凸台', keys: ['bossOD', 'bossH', 'chamfer'] },
+        { id: 'holes', title: '孔', keys: ['boreDia', 'cboreDia', 'cboreDepth', 'cornerHoleDia', 'cornerSpanX', 'cornerSpanY'] },
+        { id: 'slots', title: '顶面槽', keys: ['slotLen', 'slotW', 'slotD'], optional: true }
+      ]
+    },
+    generic: {
+      name: '通用特征组合',
+      desc: '自由声明基体、凸台、孔、槽、圆角等特征链；多特征支架不必硬套固定模板。标注可绑定到具体特征。',
+      keys: [],
+      groups: [],
+      mode: 'generic'
     }
   };
 
@@ -130,16 +161,22 @@
     if (p.baseHoleDia > 0 && p.holeSpacing <= 0) {
       issues.push('有底座孔时孔中心距必须大于 0');
     }
-    // 底座带耳部时，沿孔距方向的可用半长 = 底座半径 + 耳部半径（耳部中心在底座边缘）。
-    // 孔中心加上孔半径必须落在这个范围内。
-    if (p.baseHoleDia > 0 && p.baseDia > 0) {
-      const usableHalf = p.baseDia / 2 + (p.earRadius || 0) * 2;
-      if (p.holeSpacing / 2 + p.baseHoleDia / 2 > usableHalf) {
-        issues.push('底座孔超出底座范围（孔距 ' + p.holeSpacing + '），请检查孔距与底座直径');
+    // 耳部圆心落在安装孔上。孔要么在底座圆盘内，要么两侧耳半径都包得住孔径。
+    if (p.baseHoleDia > 0 && p.holeSpacing > 0 && p.baseDia > 0) {
+      const ears = earPlacement(p);
+      const holeR = p.baseHoleDia / 2;
+      const z = p.holeSpacing / 2;
+      const inBase = z + holeR <= p.baseDia / 2 + 1e-6;
+      const inEars = ears.leftR + 1e-6 >= holeR && ears.rightR + 1e-6 >= holeR;
+      if (!inBase && !inEars) {
+        issues.push('底座孔超出底座或耳部（孔距 ' + p.holeSpacing + '，孔径 ø' + p.baseHoleDia + '）');
       }
     }
-    if (p.keywayWidth > 0 && p.keywayWidth >= p.bossDia) {
-      issues.push('键槽宽 ø' + p.keywayWidth + ' 不小于顶套直径');
+    if ((p.keywayWidth > 0) !== (p.keywayDepth > 0)) {
+      issues.push('键槽的宽和深要同时大于 0，填 0 表示不做键槽');
+    }
+    if (p.keywayWidth > 0 && p.bossDia > 0 && p.keywayWidth >= p.bossDia) {
+      issues.push('键槽宽 ' + p.keywayWidth + ' 不小于顶套直径');
     }
     if (p.keywayDepth > 0 && p.postDia > 0 && p.keywayDepth >= p.postDia / 2) {
       issues.push('键槽过深，会切穿立柱');
@@ -148,6 +185,109 @@
       issues.push('开口槽宽不小于顶套直径');
     }
     return issues;
+  }
+
+  /* 侧面通孔轴向：x/z 为水平，y 为竖直。缺省 z（前后方向钻通立柱）。 */
+  function sideAxisOf(raw) {
+    const a = String(raw && raw.sideHoleAxis || 'z').toLowerCase();
+    return a === 'x' || a === 'y' || a === 'z' ? a : 'z';
+  }
+
+  /* 左右耳：右耳填 0 时跟左耳；左耳填 0 且右耳也是 0 则不建耳。
+     耳心放在安装孔上（有孔距），否则贴在底座半径处。 */
+  function earPlacement(p) {
+    const leftR = p.earRadius > 0 ? p.earRadius : 0;
+    const rightSpecified = p.earRadiusRight > 0;
+    const rightR = rightSpecified ? p.earRadiusRight : leftR;
+    const half = p.holeSpacing > 0 ? p.holeSpacing / 2 : (p.baseDia > 0 ? p.baseDia / 2 : 0);
+    return {
+      leftR: leftR,
+      rightR: (leftR > 0 || rightSpecified) ? rightR : 0,
+      zL: -half,
+      zR: half
+    };
+  }
+
+  function addCyl(box, x, y0, y1, z, r) {
+    box.minX = Math.min(box.minX, x - r);
+    box.maxX = Math.max(box.maxX, x + r);
+    box.minZ = Math.min(box.minZ, z - r);
+    box.maxZ = Math.max(box.maxZ, z + r);
+    box.minY = Math.min(box.minY, y0);
+    box.maxY = Math.max(box.maxY, y1);
+  }
+
+  function emptyBox() {
+    return { minX: Infinity, maxX: -Infinity, minY: 0, maxY: 0, minZ: Infinity, maxZ: -Infinity };
+  }
+
+  function boxSize(box) {
+    if (!Number.isFinite(box.minX)) return { x: 0, y: 0, z: 0 };
+    return {
+      x: box.maxX - box.minX,
+      y: box.maxY - box.minY,
+      z: box.maxZ - box.minZ
+    };
+  }
+
+  /* 未切削前的外形包络（长 X / 高 Y / 宽 Z）。减料只会让实测小于等于它。 */
+  function bracketEnvelope(p) {
+    const box = emptyBox();
+    addCyl(box, 0, 0, p.baseThk, 0, p.baseDia / 2);
+    if (p.postDia > 0 && p.postHeight > 0) addCyl(box, 0, p.baseThk, p.baseThk + p.postHeight, 0, p.postDia / 2);
+    if (p.bossDia > 0 && p.bossHeight > 0) {
+      const y0 = p.baseThk + p.postHeight;
+      addCyl(box, 0, y0, y0 + p.bossHeight, 0, p.bossDia / 2);
+    }
+    if (p.lugDia > 0 && p.lugHeight > 0 && p.lugOffset > 0) {
+      addCyl(box, p.lugOffset, p.baseThk, p.baseThk + p.lugHeight, 0, p.lugDia / 2);
+    }
+    const ears = earPlacement(p);
+    if (ears.leftR > 0) addCyl(box, 0, 0, p.baseThk, ears.zL, ears.leftR);
+    if (ears.rightR > 0) addCyl(box, 0, 0, p.baseThk, ears.zR, ears.rightR);
+    return boxSize(box);
+  }
+
+  function expectedHoles(template, p) {
+    if (template === 'bracket') {
+      let n = 0;
+      if (p.boreDia > 0) n += 1;
+      if (p.baseHoleDia > 0 && p.holeSpacing > 0) n += 2;
+      if (p.sideHoleDia > 0 && p.postDia > 0 && p.postHeight > 0) n += 2;
+      return n;
+    }
+    if (template === 'flange') {
+      const n = Math.max(0, Math.min(24, Math.round(p.boltCount || 0)));
+      return (p.boreDia > 0 ? 1 : 0) + n;
+    }
+    if (template === 'rectFlange') {
+      let n = 0;
+      if (p.boreDia > 0) n += 1;
+      if (p.cboreDia > 0 && p.cboreDepth > 0) n += 1;
+      if (p.cornerHoleDia > 0) n += 4;
+      return n;
+    }
+    return 0;
+  }
+
+  function envelopeSlack(template, p) {
+    const s = { x: 0, y: 0, z: 0 };
+    if (template === 'bracket') {
+      if (p.slotWidth > 0) s.x = p.bossDia || 0;
+      if (p.keywayWidth > 0 && p.keywayDepth > 0) s.z = p.keywayDepth;
+    } else if (template === 'shaft') {
+      if (p.keywayWidth > 0 && p.keywayDepth > 0) s.z = p.keywayDepth;
+    } else if (template === 'rectFlange') {
+      if (p.slotW > 0 && p.slotD > 0) s.y = p.slotD;
+    }
+    return s;
+  }
+
+  function groupsFor(templateId) {
+    const tpl = TEMPLATES[templateId];
+    if (!tpl) return [];
+    if (tpl.groups && tpl.groups.length) return tpl.groups;
+    return [{ id: 'all', title: '参数', keys: tpl.keys.slice() }];
   }
 
   /* ---------- 生成特征链 ----------
@@ -162,10 +302,31 @@
     if (geo.length) return { ok: false, errors: geo.map(m => ({ key: 'geometry', message: m })) };
 
     const features = [];
-    const notes = [];
+    const axis = sideAxisOf(raw);
 
-    // 底座 + 耳部：用底座圆柱为主基体，耳部通过两侧圆柱并入
+    // 底座圆柱为主基体，左右耳是贴在安装孔上的圆盘（0 则不建）
     const base = { baseType: 'cylinder', params: { dia: p.baseDia, h: p.baseThk } };
+    const ears = earPlacement(p);
+    if (ears.leftR > 0) {
+      features.push({
+        type: 'boss', op: 'union',
+        params: {
+          dia: ears.leftR * 2, h: p.baseThk,
+          pos: [0, p.baseThk / 2, ears.zL], posExplicit: true, relative: false
+        },
+        note: '左耳 R' + ears.leftR
+      });
+    }
+    if (ears.rightR > 0) {
+      features.push({
+        type: 'boss', op: 'union',
+        params: {
+          dia: ears.rightR * 2, h: p.baseThk,
+          pos: [0, p.baseThk / 2, ears.zR], posExplicit: true, relative: false
+        },
+        note: '右耳 R' + ears.rightR
+      });
+    }
 
     // 立柱叠在底座上
     if (p.postHeight > 0 && p.postDia > 0) {
@@ -232,17 +393,24 @@
       });
     }
 
-    // 侧面通孔（立柱两侧）
-    if (p.sideHoleDia > 0 && p.postDia > 0) {
+    // 侧面通孔：默认沿 Z 水平钻通立柱（前后），不再做成竖直的 Y 向圆柱。
+    // relative:false 免得按竖直孔把深度拉成长条。
+    if (p.sideHoleDia > 0 && p.postDia > 0 && p.postHeight > 0) {
       const y = p.baseThk + p.postHeight / 2;
+      const depth = axis === 'y' ? p.postHeight * 3 + 10 : p.postDia * 2;
       [-1, 1].forEach(sgn => {
+        const pos = axis === 'x'
+          ? [sgn * (p.postDia / 2), y, 0]
+          : axis === 'y'
+            ? [sgn * (p.postDia / 2), p.baseThk + p.postHeight, 0]
+            : [0, y, sgn * (p.postDia / 2)];
         features.push({
           type: 'hole', op: 'subtract',
           params: {
-            dia: p.sideHoleDia, depth: p.postDia * 2,
-            pos: [0, y, sgn * (p.postDia / 2)], posExplicit: true
+            dia: p.sideHoleDia, depth: depth, axis: axis,
+            pos: pos, posExplicit: true, relative: false
           },
-          note: '侧面通孔 ø' + p.sideHoleDia + '（' + (sgn < 0 ? '后' : '前') + '）'
+          note: '侧面通孔 ø' + p.sideHoleDia + '（' + (sgn < 0 ? '后' : '前') + '，沿 ' + axis.toUpperCase() + '）'
         });
       });
     }
@@ -263,25 +431,25 @@
       });
     }
 
-    // 开口槽（顶套侧面切一刀）
-    if (p.slotWidth > 0 && p.bossDia > 0) {
-      // 开口槽：从顶套一侧切进去的缺口。
-      // 重要：step 工具体是从 pos 向上生长 depth，
-      // 所以 pos 要落在切口底部，而不是顶面。
+    // 开口槽：从顶套 +X 侧切进去。width 是世界 Z 向开口，必须等于 slotWidth。
+    // step 工具体从 pos.y 向上长 depth，所以 pos.y 落在顶套底面稍下。
+    if (p.slotWidth > 0 && p.bossDia > 0 && p.bossHeight > 0) {
       const bossBottom = p.baseThk + p.postHeight;
-      const bossTop = bossBottom + p.bossHeight;
-      const cutD = Math.min(p.bossHeight * 0.7, Math.max(2, p.slotWidth));
       features.push({
         type: 'step', op: 'subtract',
         params: {
-          len: p.bossDia * 1.4, width: p.bossDia * 1.4, depth: cutD,
-          // X 偏到一侧，Y 从顶面往下 cutD 开始
-          pos: [p.bossDia * 0.7, bossTop - cutD, 0], posExplicit: true
+          len: p.bossDia,
+          width: p.slotWidth,
+          depth: p.bossHeight + 2,
+          pos: [p.bossDia * 0.35, bossBottom - 1, 0],
+          posExplicit: true,
+          relative: false
         },
         note: '开口槽宽 ' + p.slotWidth + '（顶套侧开口）'
       });
     }
 
+    const env = bracketEnvelope(p);
     return {
       ok: true,
       base,
@@ -290,9 +458,19 @@
         template: 'bracket',
         noteCount: features.length,
         totalHeight: p.baseThk + p.postHeight + p.bossHeight,
+        envelope: env,
+        slack: envelopeSlack('bracket', p),
+        holes: expectedHoles('bracket', p),
+        sideHoleAxis: axis,
         summary: '支架 ø' + p.baseDia + '×' + (p.baseThk + p.postHeight + p.bossHeight)
+          + ' · 外形 ' + trimNum(env.x) + '×' + trimNum(env.z) + '×' + trimNum(env.y)
       }
     };
+  }
+
+  function trimNum(v) {
+    const n = Math.round(v * 10) / 10;
+    return Math.abs(n - Math.round(n)) < 1e-6 ? String(Math.round(n)) : String(n);
   }
 
   function buildFlange(raw) {
@@ -331,7 +509,15 @@
       ok: true,
       base: { baseType: 'cylinder', params: { dia: p.baseDia, h: p.baseThk } },
       features,
-      meta: { template: 'flange', totalHeight: p.baseThk, summary: '法兰 ø' + p.baseDia + '×' + p.baseThk + ' · ' + n + '×ø' + boltDia }
+      meta: {
+        template: 'flange',
+        totalHeight: p.baseThk,
+        envelope: { x: p.baseDia, y: p.baseThk, z: p.baseDia },
+        slack: envelopeSlack('flange', p),
+        holes: expectedHoles('flange', p),
+        summary: '法兰 ø' + p.baseDia + '×' + p.baseThk + ' · ' + n + '×ø' + boltDia
+          + ' · 外形 ' + trimNum(p.baseDia) + '×' + trimNum(p.baseDia) + '×' + trimNum(p.baseThk)
+      }
     };
   }
 
@@ -339,6 +525,9 @@
     const v = validateParams(raw, ['postDia', 'postHeight', 'bossDia', 'bossHeight', 'keywayWidth', 'keywayDepth']);
     if (!v.ok) return { ok: false, errors: v.errors };
     const p = v.params;
+    if ((p.keywayWidth > 0) !== (p.keywayDepth > 0)) {
+      return { ok: false, errors: [{ key: 'keywayWidth', message: '键槽的宽和深要同时大于 0，填 0 表示不做键槽' }] };
+    }
     const features = [];
     // 第一段为主基体，第二段叠加
     if (p.bossHeight > 0) {
@@ -359,11 +548,20 @@
         note: '键槽 ' + p.keywayWidth + '×' + p.keywayDepth
       });
     }
+    const dx = Math.max(p.postDia, p.bossDia);
+    const hy = p.postHeight + p.bossHeight;
     return {
       ok: true,
       base: { baseType: 'cylinder', params: { dia: p.postDia, h: p.postHeight } },
       features,
-      meta: { template: 'shaft', totalHeight: p.postHeight + p.bossHeight, summary: '轴 ø' + p.postDia + '+' + p.bossDia }
+      meta: {
+        template: 'shaft',
+        totalHeight: hy,
+        envelope: { x: dx, y: hy, z: dx },
+        slack: envelopeSlack('shaft', p),
+        holes: 0,
+        summary: '轴 ø' + p.postDia + '+' + p.bossDia + ' · 外形 ' + trimNum(dx) + '×' + trimNum(dx) + '×' + trimNum(hy)
+      }
     };
   }
 
@@ -545,18 +743,93 @@
         template: 'rectFlange',
         noteCount: features.length,
         totalHeight: p.bossH,
+        envelope: { x: L, y: p.bossH, z: W },
+        slack: envelopeSlack('rectFlange', p),
+        holes: expectedHoles('rectFlange', p),
         summary: '矩形法兰 ' + L + '×' + W + '×' + T + '，凸台 ø' + p.bossOD + '×' + p.bossH
+          + ' · 外形 ' + trimNum(L) + '×' + trimNum(W) + '×' + trimNum(p.bossH)
       }
     };
   }
 
-  const BUILDERS = { bracket: buildBracket, flange: buildFlange, shaft: buildShaft, rectFlange: buildRectFlange };
+  const BUILDERS = { bracket: buildBracket, flange: buildFlange, shaft: buildShaft, rectFlange: buildRectFlange ,
+    generic: buildGeneric
+  };
+
+
+  /* ---------- 通用特征组合 / 标注来源 ---------- */
+  function formatSource(raw) {
+    if (!raw) return '';
+    if (typeof raw === 'string') return raw.indexOf('来自标注') === 0 ? raw : ('来自标注 ' + raw);
+    if (raw.text) return formatSource(raw.text);
+    if (raw.kind === 'diameter' && Number.isFinite(raw.value)) return '来自标注 ø' + raw.value;
+    if (raw.kind === 'radius' && Number.isFinite(raw.value)) return '来自标注 R' + raw.value;
+    if (Number.isFinite(raw.value)) return '来自标注 ' + raw.value;
+    return '';
+  }
+
+  function applySourcesToBuild(result, sources) {
+    if (!result || !result.ok || !sources) return result;
+    result.paramSources = Object.assign({}, sources);
+    (result.features || []).forEach(f => {
+      if (f.sourceKey && sources[f.sourceKey]) f.source = formatSource(sources[f.sourceKey]);
+      if (!f.source && f.note && sources._byNote && sources._byNote[f.note]) {
+        f.source = formatSource(sources._byNote[f.note]);
+      }
+    });
+    return result;
+  }
+
+  function buildGeneric(raw) {
+    if (!root.FeatureCompose) {
+      return { ok: false, errors: [{ key: 'generic', message: 'FeatureCompose 未加载' }] };
+    }
+    const chain = raw && raw.chain ? raw.chain : raw;
+    const built = root.FeatureCompose.build(chain || root.FeatureCompose.createEmpty());
+    if (!built.ok) return built;
+    // 多特征链：保留各特征 source/bindingText，并保证 envelope/holes 可供 mm verify
+    if (!built.meta) built.meta = {};
+    if (!built.meta.envelope) {
+      const bp = (built.base && built.base.params) || {};
+      if (built.base && built.base.baseType === 'box') {
+        built.meta.envelope = {
+          x: bp.sx || bp.len || 100,
+          y: bp.sy || bp.h || 20,
+          z: bp.sz || bp.wid || 80
+        };
+      } else {
+        built.meta.envelope = { x: bp.dia || 88, y: bp.h || 14, z: bp.dia || 88 };
+      }
+      built.meta.slack = built.meta.slack || { x: 2, y: 2, z: 2 };
+    }
+    if (built.meta.holes == null) {
+      built.meta.holes = (built.features || []).filter(f =>
+        f.type === 'hole' || f.type === 'blindHole' || f.type === 'counterbore'
+        || f.type === 'countersinkCyl' || f.type === 'countersink').length;
+    }
+    (built.features || []).forEach(f => {
+      if (!f.source && f.note && /^来自标注/.test(f.note)) f.source = f.note;
+    });
+    if (raw && raw.sources) applySourcesToBuild(built, raw.sources);
+    return built;
+  }
 
   function build(templateId, raw) {
     const fn = BUILDERS[templateId];
     if (!fn) return { ok: false, errors: [{ key: 'template', message: '未知模板 ' + templateId }] };
     try {
-      return fn(raw || {});
+      const input = raw || {};
+      if (templateId === 'generic') return fn(input);
+      const result = fn(input);
+      if (result && result.ok && input.sources) applySourcesToBuild(result, input.sources);
+      // 把 sources 写进 features.note 旁的 source，供参数面板显示「来自标注 …」
+      if (result && result.ok && input.sources) {
+        result.features = (result.features || []).map(f => {
+          const src = f.source || (input.sources[f.paramKey] ? formatSource(input.sources[f.paramKey]) : null);
+          return src ? Object.assign({}, f, { source: src }) : f;
+        });
+      }
+      return result;
     } catch (e) {
       return { ok: false, errors: [{ key: 'internal', message: e.message }] };
     }
@@ -611,7 +884,7 @@
     const tpl = TEMPLATES[templateId] || TEMPLATES.bracket;
     const suggestions = {};
     const diameters = notes.filter(n => n.kind === 'diameter').map(n => n.value).sort((a, b) => b - a);
-    const radii = notes.filter(n => n.kind === 'radius').map(n => n.value).sort((a, b) => b - a);
+    const radii = notes.filter(n => n.kind === 'radius').map(n => n.value);
     if (diameters.length) {
       suggestions.baseDia = diameters[0];
       if (diameters.length > 1) suggestions.bossDia = diameters[1];
@@ -619,14 +892,16 @@
       if (diameters.length > 3) suggestions.boreDia = diameters[3];
     }
     if (radii.length) suggestions.earRadius = radii[0];
+    if (radii.length > 1 && radii[1] !== radii[0]) suggestions.earRadiusRight = radii[1];
     return suggestions;
   }
 
   const api = {
     SPECS, TEMPLATES, validateParams, checkGeometry,
-    build, buildBracket, buildFlange, buildShaft, buildRectFlange,
-    checkRectFlangeGeometry,
-    defaultsFor, parseDrawingNotes, suggestParams
+    build, buildBracket, buildFlange, buildShaft, buildRectFlange, buildGeneric,
+    checkRectFlangeGeometry, formatSource, applySourcesToBuild,
+    defaultsFor, parseDrawingNotes, suggestParams,
+    groupsFor, earPlacement, expectedHoles, envelopeSlack, sideAxisOf
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DrawingParams = api;

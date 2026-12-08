@@ -238,9 +238,13 @@
     if (kind !== 'dia' && kind !== 'countedDia') {
       // 半径：靠下 + 靠边 → 底座圆角
       if (kind === 'radius' && feat) {
-        if (feat.lowerHalf && feat.side !== 'center') {
-          return { key: 'earRadius', confidence: 0.72,
-            evidence: '标注靠近图纸下方' + (feat.side === 'left' ? '左' : '右') + '侧，符合底座圆角位置' };
+        if (feat.lowerHalf && feat.side === 'right') {
+          return { key: 'earRadiusRight', confidence: 0.74,
+            evidence: '标注靠近图纸下方右侧，符合右耳圆角' };
+        }
+        if (feat.lowerHalf && feat.side === 'left') {
+          return { key: 'earRadius', confidence: 0.74,
+            evidence: '标注靠近图纸下方左侧，符合左耳圆角' };
         }
         return { key: 'earRadius', confidence: 0.55,
           evidence: '半径标注（R' + value + '），位置未给出更多线索' };
