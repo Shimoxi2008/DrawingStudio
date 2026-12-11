@@ -1811,7 +1811,7 @@
   function getProjectionViews(){ return VIEWS; }
   let viewOpts = { dashed: true, aux: true, solid3d: true, dims: true, mergeHidden: true, sectionMarks:true, centerlines:true };
   const drawingState = {
-    projection:'first', sheet:'A4', frame:true, title:'', scale:'fit',
+    projection:'first', sheet:'A4', frame:true, title:'工程制图', scale:'fit',
     drawingNo:'', material:'', drawnBy:'', date:'', checkedBy:'', sheetIndex:'1/1',
     frontDir:'-z', side:'left', mirror:false, slotAssign:null
   };
@@ -1896,17 +1896,53 @@
   }
   const TB_FIELDS = [['tbTitle', 'title'], ['tbNo', 'drawingNo'], ['tbMaterial', 'material'], ['tbBy', 'drawnBy'], ['tbDate', 'date'], ['tbCheck', 'checkedBy'], ['tbIndex', 'sheetIndex']];
   const TB_SCALES = ['fit', '1:1', '1:2', '1:5', '1:10', '2:1', '5:1'];
+  let lastResolvedSheetScale = null;
   function syncTbPopover() {
-    TB_FIELDS.forEach(([id, key]) => { const el = document.getElementById(id); if (el) el.value = drawingState[key] || ''; });
+    TB_FIELDS.forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (key === 'title') el.value = drawingState.title || '工程制图';
+      else el.value = drawingState[key] || '';
+    });
     const sc = document.getElementById('tbScale');
-    if (sc) sc.value = TB_SCALES.indexOf(drawingState.scale) >= 0 ? drawingState.scale : 'fit';
+    if (sc) {
+      let v = drawingState.scale;
+      if ((!v || v === 'fit') && lastResolvedSheetScale && TB_SCALES.indexOf(lastResolvedSheetScale) >= 0) v = lastResolvedSheetScale;
+      sc.value = TB_SCALES.indexOf(v) >= 0 ? v : 'fit';
+    }
+  }
+  function anchorPopover(pop, anchor) {
+    if (!pop || !anchor) return;
+    const r = anchor.getBoundingClientRect();
+    const pad = 8;
+    const pw = pop.offsetWidth || 300;
+    const ph = pop.offsetHeight || 240;
+    let left = r.left;
+    let top = r.bottom + 6;
+    if (left + pw > window.innerWidth - pad) left = Math.max(pad, window.innerWidth - pw - pad);
+    if (left < pad) left = pad;
+    if (top + ph > window.innerHeight - pad) top = Math.max(pad, r.top - ph - 6);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+    pop.style.right = 'auto';
+  }
+  function closeUiPopovers() {
+    const prefs = document.getElementById('prefsPopover');
+    const tb = document.getElementById('tbPopover');
+    if (prefs) prefs.style.display = 'none';
+    if (tb) tb.style.display = 'none';
+    document.querySelectorAll('details.bar-more[open]').forEach(d => { d.open = false; });
   }
   function renderSheetIfOn() { if (sheetPreviewOn) renderSheetPreview(); }
   function bindTitlePopover() {
     const pop = document.getElementById('tbPopover');
     const open = document.getElementById('titleBlockBtn');
     const close = document.getElementById('tbClose');
-    if (open) open.onclick = () => { syncTbPopover(); pop.style.display = pop.style.display === 'block' ? 'none' : 'block'; };
+    if (open) open.onclick = () => {
+      const on = pop.style.display === 'block';
+      closeUiPopovers();
+      if (!on) { syncTbPopover(); pop.style.display = 'block'; anchorPopover(pop, open); }
+    };
     if (close) close.onclick = () => { pop.style.display = 'none'; };
     TB_FIELDS.forEach(([id, key]) => { const el = document.getElementById(id); if (el) el.oninput = () => { drawingState[key] = el.value; renderSheetIfOn(); }; });
     const sc = document.getElementById('tbScale');
@@ -1933,7 +1969,9 @@
     if (!objects.some(o => o.visible)) { sh.innerHTML = '<div style="padding:40px;text-align:center;color:var(--ink-3)">还没有物体，先加一个形体再看图纸</div>'; return; }
     try {
       const { views, sections } = buildSheetViews();
-      sh.innerHTML = DrawingSheet.render(drawingState, views, sections);
+      const meta = DrawingSheet.renderEx(drawingState, views, sections);
+      lastResolvedSheetScale = meta && meta.scale ? meta.scale : lastResolvedSheetScale;
+      sh.innerHTML = meta.svg;
     } catch (e) {
       sh.innerHTML = '<div style="padding:40px;text-align:center;color:var(--orange)">' + e.message + '</div>';
     }
@@ -1944,7 +1982,10 @@
       sheetPreviewOn = !sheetPreviewOn;
       const sh = document.getElementById('sheetHost');
       const vg = document.querySelector('#viewsWrapHost .vgrid');
-      if (sh) sh.style.display = sheetPreviewOn ? 'block' : 'none';
+      if (sh) {
+        sh.classList.toggle('is-on', sheetPreviewOn);
+        sh.style.display = sheetPreviewOn ? 'flex' : 'none';
+      }
       if (vg) vg.style.display = sheetPreviewOn ? 'none' : 'grid';
       btn.classList.toggle('on', sheetPreviewOn);
       if (sheetPreviewOn) { renderViews(); renderSheetPreview(); }
@@ -2077,8 +2118,13 @@
     const dark = mode === 'dark';
     renderer.setClearColor(dark ? 0x0e1014 : 0xe8e5de, 1);
     if (scene.fog) scene.fog.color.setHex(dark ? 0x0e1014 : 0xe8e5de);
-    MAT.color.setHex(dark ? 0x2b303a : 0xf2f0ea);
-    MAT_SEL.color.setHex(dark ? 0x3a342c : 0xfdf6f0);
+    /* 深色：零件提亮一档、更实；保持冷灰蓝，不染棕 */
+    MAT.color.setHex(dark ? 0x7a8494 : 0xf2f0ea);
+    MAT.roughness = dark ? 0.48 : 0.58;
+    MAT.metalness = dark ? 0.08 : 0.04;
+    MAT_SEL.color.setHex(dark ? 0x93a0b4 : 0xfdf6f0);
+    MAT_SEL.roughness = dark ? 0.52 : 0.7;
+    MAT_SEL.metalness = dark ? 0.06 : 0.02;
     selMat.color.setHex(dark ? 0xe2835e : 0xb4472a);
     hoverMat.color.setHex(dark ? 0x5b9be8 : 0x8fa6c4);
     bboxMat.color.setHex(dark ? 0x7a8494 : 0x8a857a);
@@ -2260,7 +2306,11 @@
       body.querySelectorAll('select').forEach(s => { s.style.width = '100%'; });
       if (vol) vol.style.width = '120px';
     }, 0);
-    btn.onclick = () => { pop.style.display = pop.style.display === 'block' ? 'none' : 'block'; };
+    btn.onclick = () => {
+      const on = pop.style.display === 'block';
+      closeUiPopovers();
+      if (!on) { pop.style.display = 'block'; anchorPopover(pop, btn); }
+    };
     if (close) close.onclick = () => { pop.style.display = 'none'; };
   }
 
@@ -3091,13 +3141,13 @@
       const a = toLocal('front', (boxes.front.minX + boxes.front.maxX) / 2, fy);
       const b = toLocal('top', (boxes.front.minX + boxes.front.maxX) / 2, ty);
       // 标签压进主视图格内：落在两格分隔线上会被两个 SVG 各裁掉一半
-      if (a && b) h += `<text x="${a[0] + 8}" y="${a[1] - 7}" font-size="9.5" fill="#6E685C" font-family="JetBrains Mono,Cascadia Mono,Consolas,monospace">长对正</text>`;
+      if (a && b) h += `<text x="${a[0] + 8}" y="${a[1] - 7}" font-size="11.5" fill="#3F3A32" font-weight="500" font-family="JetBrains Mono,Cascadia Mono,Consolas,monospace">长对正</text>`;
     }
     if (boxes.front && boxes.side) {
       const fx = sideRight ? 300 : 0, sx = sideRight ? 0 : 300;
       const a = toLocal('front', fx, (boxes.front.minY + boxes.front.maxY) / 2);
       const b = toLocal('side', sx, (boxes.front.minY + boxes.front.maxY) / 2);
-      if (a && b) h += `<text x="${a[0] - 34}" y="${a[1] - 7}" font-size="9.5" fill="#6E685C" font-family="JetBrains Mono,Cascadia Mono,Consolas,monospace">高平齐</text>`;
+      if (a && b) h += `<text x="${a[0] - 36}" y="${a[1] - 7}" font-size="11.5" fill="#3F3A32" font-weight="500" font-family="JetBrains Mono,Cascadia Mono,Consolas,monospace">高平齐</text>`;
     }
     svg.innerHTML = h;
   }
@@ -3117,14 +3167,16 @@
     mode = m;
     const ti = document.getElementById('tbInline');
     if (ti) ti.style.display = 'none';
+    if (typeof closeUiPopovers === 'function') closeUiPopovers();
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === m));
+    document.querySelector('.app')?.classList.toggle('from-mode', m === 'from');
 
     const isModel = m === 'model';
     document.getElementById('barModel').style.display = isModel ? 'flex' : 'none';
     document.getElementById('barViews').style.display = m === 'views' ? 'flex' : 'none';
     document.getElementById('barFrom').style.display = m === 'from' ? 'flex' : 'none';
     const opsBar = document.getElementById('barSketchOps');
-    if (opsBar) opsBar.style.display = m === 'from' ? 'flex' : 'none';
+    if (opsBar) opsBar.style.display = 'none';
     document.getElementById('hintModel').style.display = isModel ? 'block' : 'none';
     const importHint = document.getElementById('importHint');
     if (importHint) importHint.style.display = isModel ? 'block' : 'none';
@@ -3155,12 +3207,17 @@
     document.getElementById('fromWrapHost').style.display = m === 'from' ? 'flex' : 'none';
 
     if (m === 'views') requestAnimationFrame(() => requestAnimationFrame(()=>{applyDrawingLayout();renderViews();}));
-    if (m === 'from') initSketch();
+    if (m === 'from') {
+      initSketch();
+      requestAnimationFrame(() => { if (typeof resize === 'function') resize(); });
+    }
     if (isModel) {
       resize(); applyCam();
       // 回到建模时把状态栏切回模型信息，不要停留在「三视图已更新」
       const sm = document.getElementById('statusMain');
       if (sm) sm.textContent = objects.length ? `就绪 · ${objects.length} 物体` : '空模型 · 从形体库添加';
+    } else if (typeof resize === 'function') {
+      requestAnimationFrame(() => resize());
     }
   }
 
@@ -3205,6 +3262,8 @@
 
     left.appendChild(vw);
     left.appendChild(fw);
+    const sb = left.querySelector('.statusbar');
+    if (sb) left.appendChild(sb);
     layoutReady = true;
 
     const sec = document.createElement('section');
@@ -5344,30 +5403,41 @@
   }
 
   function toast(msg, action) {
-    let el = document.getElementById('toast');
-    if (!el) {
-      el = document.createElement('div');
-      el.className = 'toast';
-      el.id = 'toast';
-      document.body.appendChild(el);
-    } else if (el.parentElement !== document.body) {
-      // 早期版本把提示条建在 #stage 里，切到三视图/由视图建形就看不见了
-      document.body.appendChild(el);
+    /* 提示改到状态栏，避免黑条挡画布网格 */
+    const sm = document.getElementById('statusMain');
+    const actHost = document.getElementById('statusActions');
+    const text = String(msg == null ? '' : msg);
+    const prev = sm ? sm.textContent : '';
+    if (sm) {
+      sm.textContent = text;
+      sm.title = text;
     }
-    el.textContent = msg;
-    // action 可以是单个 {label, fn}，也可以是数组（一次给 1~2 个可点动作）
-    const actions = (Array.isArray(action) ? action : (action ? [action] : [])).filter(Boolean);
-    el.style.pointerEvents = actions.length ? 'auto' : 'none';
-    actions.forEach(act => {
-      const b = document.createElement('button');
-      b.textContent = act.label;
-      b.style.cssText = 'margin-left:8px;border:1px solid rgba(255,255,255,.55);background:none;color:#fff;font:inherit;font-size:12px;padding:1px 9px;border-radius:var(--r-ctrl);cursor:pointer';
-      b.onclick = () => { clearTimeout(toastTimer); el.classList.remove('on'); act.fn(); };
-      el.appendChild(b);
-    });
-    el.classList.add('on');
+    if (actHost) {
+      actHost.innerHTML = '';
+      const actions = (Array.isArray(action) ? action : (action ? [action] : [])).filter(Boolean);
+      actions.forEach(act => {
+        const b = document.createElement('button');
+        b.className = 'btn';
+        b.type = 'button';
+        b.textContent = act.label;
+        b.onclick = () => {
+          clearTimeout(toastTimer);
+          actHost.innerHTML = '';
+          if (sm && sm.textContent === text) { sm.textContent = prev; sm.title = prev; }
+          act.fn();
+        };
+        actHost.appendChild(b);
+      });
+    }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('on'), actions.length ? 7000 : 2600);
+    const actions = (Array.isArray(action) ? action : (action ? [action] : [])).filter(Boolean);
+    toastTimer = setTimeout(() => {
+      if (actHost) actHost.innerHTML = '';
+      if (sm && sm.textContent === text) {
+        sm.textContent = prev;
+        sm.title = prev;
+      }
+    }, actions.length ? 7000 : 3200);
   }
   // 外部模块（pwa.js 等）也要能弹提示
   window.__toast = toast;

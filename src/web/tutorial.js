@@ -823,10 +823,7 @@
     ensureCss();
     ensureRing();
     hookHelp();
-    if (seen()) return;
-    setTimeout(function () {
-      waitReady(function () { if (!state.running) openChooser(); });
-    }, 900);
+    /* 不再自动弹出「跟着做」；由界面「上手」入口打开。保留 SEEN_KEY，不破坏已看过记录。 */
   }
 
   if (document.readyState === 'loading') {

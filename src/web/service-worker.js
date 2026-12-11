@@ -4,7 +4,7 @@
      - 运行中：缓存优先（这是纯本地工具，资源不会变），缺失再走网络
      - 升级：改 VERSION 即可让旧缓存整体失效
 */
-const VERSION = 'v31';
+const VERSION = 'v32';
 const CACHE = 'drawing-studio-' + VERSION;
 
 // 应用外壳 + 首屏必需资源
@@ -41,6 +41,8 @@ const CORE = [
   './dim-engine.js',
   './export-card.js',
   './ui-polish.css',
+  './motion.css',
+  './motion.js',
   './vendor/three.min.js',
   './vendor/manifold.bundle.js',
   './assets/icon-192.png',
