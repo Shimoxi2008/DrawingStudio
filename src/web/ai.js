@@ -228,7 +228,7 @@
           + '<td style="padding:4px;border-top:1px solid var(--line-2);color:'
           + (low ? "#b4523a" : "var(--ink-2)") + '">' + pct + "%</td>"
           + '<td style="padding:4px;border-top:1px solid var(--line-2)">'
-          + '<select data-ai-param="' + i + '" style="max-width:110px;font-size:10.5px">'
+          + '<select data-ai-param="' + i + '" style="max-width:110px;font-size:var(--fs-aux)">'
           + paramOptionsHtml(d.param || "") + "</select></td>"
           + "</tr>";
       });

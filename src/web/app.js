@@ -25,12 +25,12 @@
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.setClearColor(0xdde2e0, 1);
+  renderer.setClearColor(0xe8e5de, 1);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xdde2e0, 520, 1100);
+  scene.fog = new THREE.Fog(0xe8e5de, 520, 1100);
   const camera = new THREE.PerspectiveCamera(34, 1, 1, 5000);
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0xc4cdc8, 1.15));
@@ -44,7 +44,7 @@
   const fill = new THREE.DirectionalLight(0xffffff, 0.7); fill.position.set(200, 100, 240); scene.add(fill);
   const rim = new THREE.DirectionalLight(0xffffff, 0.5); rim.position.set(60, -140, -160); scene.add(rim);
 
-  let grid = new THREE.GridHelper(600, 24, 0xb9c2bd, 0xc9d1cd);
+  let grid = new THREE.GridHelper(600, 24, 0xbdb8ac, 0xcfcabd);
   grid.material.transparent = true; grid.material.opacity = 0.55;
   scene.add(grid);
 
@@ -53,10 +53,13 @@
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.6;
   ground.receiveShadow = true; scene.add(ground);
 
-  const MAT = new THREE.MeshStandardMaterial({ color: 0xf1f4f1, roughness: 0.58, metalness: 0.04 });
+  /* 零件是暖白的，跟纸面同族；旧调色板留下的浅绿偏色（0xf1f4f1 / 预览 0x6aa88a）已经发绿，一并归正。 */
+  const MAT = new THREE.MeshStandardMaterial({ color: 0xf3f1eb, roughness: 0.58, metalness: 0.04 });
+  /* 选中体只在浅色下靠这点自发光提亮；深色画布上原先的暖橙自发光会把整块零件
+     染成棕色，所以自发光跟着强调色走，强度压到几乎看不见 —— 选中主要靠描边和手柄。 */
   const MAT_SEL = new THREE.MeshStandardMaterial({
-    color: 0xfdf6f2, roughness: 0.7, metalness: 0.02,
-    emissive: 0xc0603a, emissiveIntensity: 0.06
+    color: 0xfaf7f1, roughness: 0.7, metalness: 0.02,
+    emissive: 0x1d4f91, emissiveIntensity: 0.05
   });
 
   /* ============================================================
@@ -146,6 +149,26 @@
   let activeId = null;
   const history = [], future = [];
   const MAX_HISTORY = 30;
+
+  /* manifold 的校验结果是英文枚举，界面上一律说中文。
+     没见过的枚举值不硬翻，落到「实体未校验」。 */
+  const SOLID_STATUS = {
+    NoError: '实体正常',
+    NotManifold: '非流形',
+    VertexOutOfBounds: '顶点越界',
+    PropertiesWrongLength: '属性长度不符',
+    MissingPositionProperties: '缺少位置属性',
+    MergeVectorsDifferentLengths: '合并向量长度不一致',
+    MergeIndexOutOfBounds: '合并索引越界',
+    TransformWrongLength: '变换矩阵长度不符',
+    RunIndexWrongLength: '走刀索引长度不符',
+    FaceIDWrongLength: '面 ID 长度不符',
+    InvalidConstruction: '构造失败'
+  };
+  function solidStatusText(stats) {
+    if (!stats) return '实体未校验';
+    return SOLID_STATUS[stats.status] || '实体未校验';
+  }
 
   const SHAPES = [
     { key: 'box', name: '长方体', icon: '<rect x="4" y="4" width="16" height="16" rx="1"/>' },
@@ -432,7 +455,7 @@
     document.getElementById('statusDims').textContent =
       `长 ${fmt(round(L, 1))} · 宽 ${fmt(round(W, 1))} · 高 ${fmt(round(H, 1))} mm`;
     const q=document.getElementById('modelQualityReport');
-    if(q){const stats=o.solid?Solid.stats(o.solid):null;q.textContent=`外包尺寸 ${fmt(round(L,1))}×${fmt(round(W,1))}×${fmt(round(H,1))} mm · ${(stats?.tri||countFaces(o.mesh)).toLocaleString()} 面 · 体积 ${Math.round(stats?.volume||0)} mm³ · ${stats?.status||'实体未校验'}`;}
+    if(q){const stats=o.solid?Solid.stats(o.solid):null;q.textContent=`外包尺寸 ${fmt(round(L,1))}×${fmt(round(W,1))}×${fmt(round(H,1))} mm · ${(stats?.tri||countFaces(o.mesh)).toLocaleString()} 面 · 体积 ${Math.round(stats?.volume||0)} mm³ · ${solidStatusText(stats)}`;}
     const base=o._baseSize || {x:geo.boundingBox.max.x-geo.boundingBox.min.x,y:geo.boundingBox.max.y-geo.boundingBox.min.y,z:geo.boundingBox.max.z-geo.boundingBox.min.z};
     o._baseSize=base;
     [['targetDimX',base.x*o.mesh.scale.x],['targetDimY',base.y*o.mesh.scale.y],['targetDimZ',base.z*o.mesh.scale.z]].forEach(([id,v])=>{const input=document.getElementById(id);if(input&&document.activeElement!==input)input.value=round(v,2);});
@@ -810,9 +833,9 @@
           <div class="nm">${escapeHtml(o.name)}</div>
           <div class="sub">${o.isResult ? '布尔结果' : shapeName(o.kind)} · ${countFaces(o.mesh)} 面</div>
         </div>
-        <div class="eye" title="显示/隐藏">${o.visible ? '👁' : '⃠'}</div>`;
+        <div class="eye" title="显示/隐藏" data-eye="${o.visible ? 'on' : 'off'}"></div>`;
       el.onclick = ev => {
-        if (ev.target.classList.contains('eye')) {
+        if (ev.target.closest('.eye')) {
           o.visible = !o.visible;
           o.mesh.visible = o.visible;
           refreshAll();
@@ -898,7 +921,7 @@
 
   /* 布尔核心：两个实体在世界坐标做运算，结果回落为新的局部实体 */
   function doBoolean(aObj, bObj, op) {
-    if (!aObj.solid || !bObj.solid) throw new Error('没有实体（可能只是导入的空壳网格），先到右侧「模型修复」检查一下');
+    if (!aObj.solid || !bObj.solid) throw new Error('没有实体（可能只是导入的空壳网格），先到左侧「模型修复」检查一下');
     // 同一实体自布尔无意义：manifold 的 a.add(a) 连续调用会让 WASM 直接 abort()
     if (aObj === bObj) return null;
     if (!syncSolidTransform(aObj) || !syncSolidTransform(bObj)) throw new Error('物体变换未同步，操作已取消');
@@ -1844,7 +1867,7 @@
       if (v === 'custom') {
         drawingState.slotAssign = currentSlotCells().map(c => c.view);
         layoutEl.value = 'custom';
-        toast('自定义布局：在右侧「视图选项」里指定每个格子放哪个视图');
+        toast('自定义布局：在左侧「视图选项」里指定每个格子放哪个视图');
       } else {
         drawingState.projection = v;
         drawingState.slotAssign = null;
@@ -1860,7 +1883,7 @@
   let sheetPreviewOn = false;
   function flashSec(el) {
     if (!el) return;
-    el.style.boxShadow = '0 0 0 2px var(--green)';
+    el.style.boxShadow = '0 0 0 2px var(--accent),0 0 18px var(--glow)';
     setTimeout(() => { el.style.boxShadow = ''; }, 1200);
   }
   function bindEmptyState() {
@@ -2052,20 +2075,20 @@
   /* ---------- 主题钩子（供 theme.js 调 three.js 侧） ---------- */
   window.__dsApplyTheme = function (mode) {
     const dark = mode === 'dark';
-    renderer.setClearColor(dark ? 0x151917 : 0xdde2e0, 1);
-    if (scene.fog) scene.fog.color.setHex(dark ? 0x151917 : 0xdde2e0);
-    MAT.color.setHex(dark ? 0x2a312c : 0xf1f4f1);
-    MAT_SEL.color.setHex(dark ? 0x3a332c : 0xfdf6f2);
-    selMat.color.setHex(dark ? 0xe2835e : 0xe0663d);
-    hoverMat.color.setHex(dark ? 0x6fbf95 : 0x9fb3a6);
-    bboxMat.color.setHex(dark ? 0x74807a : 0x8fa096);
-    handleMat.color.setHex(dark ? 0xe7ebe8 : 0xffffff);
-    handleEdge.color.setHex(dark ? 0xe2835e : 0xc25a38);
-    ground.material.opacity = dark ? 0.35 : 0.18;
+    renderer.setClearColor(dark ? 0x0e1014 : 0xe8e5de, 1);
+    if (scene.fog) scene.fog.color.setHex(dark ? 0x0e1014 : 0xe8e5de);
+    MAT.color.setHex(dark ? 0x2b303a : 0xf2f0ea);
+    MAT_SEL.color.setHex(dark ? 0x3a342c : 0xfdf6f0);
+    selMat.color.setHex(dark ? 0xe2835e : 0xb4472a);
+    hoverMat.color.setHex(dark ? 0x5b9be8 : 0x8fa6c4);
+    bboxMat.color.setHex(dark ? 0x7a8494 : 0x8a857a);
+    handleMat.color.setHex(dark ? 0xe9ebef : 0xffffff);
+    handleEdge.color.setHex(dark ? 0xe2835e : 0x1d4f91);
+    ground.material.opacity = dark ? 0.4 : 0.16;
     scene.remove(grid);
     grid.geometry.dispose();
     grid.material.dispose();
-    grid = new THREE.GridHelper(600, 24, dark ? 0x3a423c : 0xb9c2bd, dark ? 0x2e3631 : 0xc9d1cd);
+    grid = new THREE.GridHelper(600, 24, dark ? 0x333945 : 0xbdb8ac, dark ? 0x262b34 : 0xcfcabd);
     grid.material.transparent = true;
     grid.material.opacity = dark ? 0.5 : 0.55;
     scene.add(grid);
@@ -2117,7 +2140,7 @@
       bar.innerHTML = '<div style="margin-bottom:6px"><strong>DXF 已放入草图，尚未建形。</strong> ' + esc(counts)
         + (warn ? '<br><span class="hint">' + esc(warn) + '</span>' : '')
         + (dimText ? '<br>标注：' + esc(dimText) + '</div>' : '</div>')
-        + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+        + '<div style="display:flex;gap:var(--sp-2);flex-wrap:wrap">'
         + '<button class="btn primary" type="button" id="dxfBuildBtn">确认建形</button>'
         + (dimText ? '<button class="btn" type="button" id="dxfNotesBtn">标注送到照图纸建</button>' : '')
         + '<button class="btn" type="button" id="dxfDismissBtn">先看草图</button></div>';
@@ -2152,8 +2175,8 @@
         });
         if (typeof focusDrawingStep === 'function') focusDrawingStep(1);
         else {
-          const sec = document.getElementById('secDrawing');
-          if (sec) { sec.classList.remove('collapsed'); setMode('model'); }
+          const ok = expandPanelSec('secDrawing');
+          if (ok) setMode('model');
         }
         if (typeof openNoteScan === 'function') openNoteScan();
         toast('标注已写入「照图纸建」；DIMENSION 已记入参数来源');
@@ -2241,23 +2264,69 @@
     if (close) close.onclick = () => { pop.style.display = 'none'; };
   }
 
-  /* ---------- 右面板：可折叠 + 上下文显隐 + 宽度可拖 ---------- */
+  /* ---------- 左面板：手风琴 + 上下文显隐 + 宽度可拖 ----------
+     同一时刻只允许一块分区展开：点开一块就把其余收起来。
+     原来允许同时展开好几块，面板一长就分不清内容属于哪块标题。 */
+  const SEC_KEY = 'ds.collapsedSecs';
+
+  function panelSecs() {
+    return Array.from(document.querySelectorAll('#rightPanel .sec')).filter(s => s.id);
+  }
+  function savePanelSecs() {
+    try {
+      localStorage.setItem(SEC_KEY, JSON.stringify(
+        panelSecs().filter(s => s.classList.contains('collapsed')).map(s => s.id)));
+    } catch (e) {}
+  }
+  /* 只收起当前模式下看得见的那几块：#secViewOpts 属于图纸页，
+     不该把建模页展开着的分区一起收掉。 */
+  function expandPanelSec(id) {
+    let target = null;
+    panelSecs().forEach(s => {
+      if (s.offsetParent === null && s.id !== id) return;
+      const open = s.id === id;
+      s.classList.toggle('collapsed', !open);
+      if (open) target = s;
+    });
+    savePanelSecs();
+    return target;
+  }
+
   function bindPanel() {
-    const KEY = 'ds.collapsedSecs';
+    const KEY = SEC_KEY;
     let collapsed = null;
     try { collapsed = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { collapsed = null; }
-    if (!Array.isArray(collapsed)) collapsed = ['secCut', 'secRepair', 'secFeature', 'secDrawing'];
-    const secs = Array.from(document.querySelectorAll('#rightPanel .sec'));
+    if (!Array.isArray(collapsed)) {
+      collapsed = ['secObj', 'secBool', 'secCut', 'secRepair', 'secFeature', 'secDrawing', 'secLib'];
+    }
+    const secs = panelSecs();
     secs.forEach(sec => {
-      if (!sec.id) return;
       if (collapsed.indexOf(sec.id) >= 0) sec.classList.add('collapsed');
-      const h = sec.querySelector('h4');
-      if (h) h.addEventListener('click', () => {
-        sec.classList.toggle('collapsed');
-        const list = secs.filter(s => s.id && s.classList.contains('collapsed')).map(s => s.id);
-        try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
-      });
     });
+    /* 老存档里可能同时展开着好几块，进来先收敛成一块（保留最上面那块） */
+    const openNow = secs.filter(s => !s.classList.contains('collapsed'));
+    if (openNow.length !== 1) {
+      const keep = openNow.length ? openNow[0].id : '';
+      secs.forEach(s => s.classList.toggle('collapsed', s.id !== keep));
+    }
+    savePanelSecs();
+    /* 事件委托：#secViewOpts 是 ensureLayout 之后才插进来的，逐块绑会漏掉它 */
+    const host = document.getElementById('rightPanel');
+    if (host && !host.dataset.accBound) {
+      host.dataset.accBound = '1';
+      host.addEventListener('click', ev => {
+        const h = ev.target.closest ? ev.target.closest('.sec > h4') : null;
+        if (!h) return;
+        const sec = h.parentElement;
+        if (!sec || !sec.classList.contains('sec') || !sec.id) return;
+        if (sec.classList.contains('collapsed')) { expandPanelSec(sec.id); return; }
+        /* 只剩这一块可见时不许收（三视图页就只有「视图选项」一块），否则面板变空白且无标题可点回来 */
+        const others = panelSecs().filter(s => s !== sec && s.offsetParent !== null);
+        if (!others.length) return;
+        sec.classList.add('collapsed');
+        savePanelSecs();
+      });
+    }
     const grip = document.getElementById('panelGrip');
     const right = document.getElementById('rightPanel');
     const WKEY = 'ds.panelWidth';
@@ -2271,8 +2340,9 @@
         grip.classList.add('drag');
         grip.setPointerCapture(e.pointerId);
         const move = ev => {
+          // 面板在左：宽度 = 指针到窗口左边的距离
           const rect = document.querySelector('.app').getBoundingClientRect();
-          let nw = Math.round(rect.right - ev.clientX);
+          let nw = Math.round(ev.clientX - rect.left);
           nw = Math.max(308, Math.min(420, nw));
           setW(nw);
         };
@@ -2295,7 +2365,7 @@
     }
   }
 
-  /* 右侧「视图选项」里的四个槽位选择器，仅自定义布局时可见。 */
+  /* 左侧「视图选项」里的四个槽位选择器，仅自定义布局时可见。 */
   function syncLayoutControls() {
     const box = document.getElementById('slotAssignBox');
     if (!box) return;
@@ -2319,9 +2389,9 @@
     box.id = 'slotAssignBox';
     box.style.cssText = 'display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line-2)';
     const cellLabel = ['左上', '右上', '左下', '右下'];
-    box.innerHTML = '<div style="font-size:11.5px;color:var(--ink-3);margin-bottom:5px">自定义布局：格子 → 视图</div>' +
+    box.innerHTML = '<div style="font-size:var(--fs-aux);color:var(--ink-3);margin-bottom:var(--sp-1)">自定义布局：格子 → 视图</div>' +
       cellLabel.map((lab, i) =>
-        `<div class="row" style="margin-bottom:4px"><label style="width:38px">${lab}</label>` +
+        `<div class="row" style="margin-bottom:var(--sp-1)"><label style="width:38px">${lab}</label>` +
         `<select id="slotSel${i}" style="flex:1"></select></div>`).join('');
     const host = document.getElementById('viewsOpts') || document.getElementById('rightPanel');
     if (host) host.appendChild(box);
@@ -2567,7 +2637,7 @@
     if (!meshes.length) {
       cellOrder.forEach(k => {
         const svg = document.querySelector(`[data-vcell="${k}"] svg`);
-        if (svg) svg.innerHTML = `<text x="150" y="150" text-anchor="middle" fill="#a8b5a9" font-size="12">还没有物体</text>`;
+        if (svg) svg.innerHTML = `<text x="150" y="150" text-anchor="middle" fill="#8A857A" font-size="12">还没有物体</text>`;
       });
       lastRender = null;
       return;
@@ -2736,7 +2806,7 @@
             `<defs>` +
             `<pattern id="${idp}" width="${sp.toFixed(2)}" height="${sp.toFixed(2)}" ` +
             `patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
-            `<line x1="0" y1="0" x2="0" y2="${sp.toFixed(2)}" stroke="#4a6154" ` +
+            `<line x1="0" y1="0" x2="0" y2="${sp.toFixed(2)}" stroke="#1A1917" ` +
             `stroke-width="${Math.max(0.45, sp * 0.10).toFixed(2)}"/></pattern>` +
             `<clipPath id="${idc}"><path d="${d}"/></clipPath>` +
             `</defs>` +
@@ -2764,9 +2834,9 @@
     });
 
     // 先铺剖面线（在底层），再画轮廓线，符合制图的图层顺序
-    let html = hatchSvg + `<g fill="none" stroke="#2a3830" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${vis}</g>`;
+    let html = hatchSvg + `<g fill="none" stroke="#1A1917" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${vis}</g>`;
     if (viewOpts.dashed && hid) {
-      html += `<g fill="none" stroke="#7d8f82" stroke-width="1.05" stroke-dasharray="5 3.5" stroke-linecap="round">${hid}</g>`;
+      html += `<g fill="none" stroke="#8A857A" stroke-width="1.05" stroke-dasharray="5 3.5" stroke-linecap="round">${hid}</g>`;
     }
 
     // 中心线：细点画线，仅在已知回转特征轴线处绘制，不用包围盒中心冒充。
@@ -2778,7 +2848,7 @@
         if (px < -10 || px > VB + 10 || py < -10 || py > VB + 10) return;
         cl += `<path d="M${(px - 9).toFixed(2)},${py.toFixed(2)}H${(px + 9).toFixed(2)} M${px.toFixed(2)},${(py - 9).toFixed(2)}V${(py + 9).toFixed(2)}"/>`;
       });
-      if (cl) html += `<g fill="none" stroke="#6b7d70" stroke-width="0.55" stroke-dasharray="4 1.4 0.7 1.4" data-centerlines="1">${cl}</g>`;
+      if (cl) html += `<g fill="none" stroke="#7A7568" stroke-width="0.55" stroke-dasharray="4 1.4 0.7 1.4" data-centerlines="1">${cl}</g>`;
     }
 
     /* ---------- 尺寸标注（GB/T 4458.4） ----------
@@ -2788,7 +2858,7 @@
     if (viewOpts.dims && maxX > minX) {
       const worldW = span * (maxX - minX) / plot.size;
       const worldH = span * (maxY - minY) / plot.size;
-      const dimCol = '#2a3830';
+      const dimCol = '#1A1917';
       const ARROW = 4.4;
 
       // 箭头：tip 落在尺寸线端点，底边垂直于尺寸线
@@ -2851,7 +2921,7 @@
         + arrowHead(minX, dimY, -1, 0) + arrowHead(maxX, dimY, 1, 0)
         + `</g>`
         + `<text x="${((minX + maxX) / 2).toFixed(2)}" y="${(dimY - 4).toFixed(2)}" text-anchor="middle"`
-        + ` font-size="10" fill="${dimCol}" font-family="Segoe UI,sans-serif">${textOf(worldW, diaH)}</text>`;
+        + ` font-size="10" fill="${dimCol}" font-family="JetBrains Mono,Cascadia Mono,Consolas,monospace">${textOf(worldW, diaH)}</text>`;
 
       html += `<g data-dim="v" stroke="${dimCol}" stroke-width=".6" fill="${dimCol}">`
         + `<path d="M${(maxX + 3).toFixed(2)},${minY.toFixed(2)} L${(dimX + 4).toFixed(2)},${minY.toFixed(2)}"/>`
@@ -2861,7 +2931,7 @@
         + `</g>`
         + `<text x="${(dimX - 4).toFixed(2)}" y="${((minY + maxY) / 2).toFixed(2)}" text-anchor="middle"`
         + ` transform="rotate(-90 ${(dimX - 4).toFixed(2)} ${((minY + maxY) / 2).toFixed(2)})"`
-        + ` font-size="10" fill="${dimCol}" font-family="Segoe UI,sans-serif">${textOf(worldH, diaV)}</text>`;
+        + ` font-size="10" fill="${dimCol}" font-family="JetBrains Mono,Cascadia Mono,Consolas,monospace">${textOf(worldH, diaV)}</text>`;
       }
     }
 
@@ -2880,7 +2950,7 @@
         const off = Number(meta.offset) || 0;
         const vertical = axisIdx === view.hx;
         const sign = meta.keep === 'negative' ? -1 : 1;
-        const col = '#c0603a';
+        const col = '#B4472A';
         let g = '';
         if (vertical) {
           const s = view.flipH || 1;
@@ -2891,8 +2961,8 @@
           g += `<path d="M${px.toFixed(2)},${y0} V${(y0 + 13).toFixed(2)} M${px.toFixed(2)},${(y1 - 13).toFixed(2)} V${y1}"/>`;
           g += `<path d="M${px.toFixed(2)},${(y0 + 13).toFixed(2)} l${(d * 9).toFixed(2)} 4.5" fill="none"/>`;
           g += `<path d="M${px.toFixed(2)},${(y1 - 13).toFixed(2)} l${(d * 9).toFixed(2)} -4.5" fill="none"/>`;
-          g += `<text x="${(px + d * 11).toFixed(2)}" y="${(y0 + 18).toFixed(2)}" text-anchor="middle" font-size="9" stroke="none" fill="${col}" font-family="Segoe UI,sans-serif">${label}</text>`;
-          g += `<text x="${(px + d * 11).toFixed(2)}" y="${(y1 - 6).toFixed(2)}" text-anchor="middle" font-size="9" stroke="none" fill="${col}" font-family="Segoe UI,sans-serif">${label}</text>`;
+          g += `<text x="${(px + d * 11).toFixed(2)}" y="${(y0 + 18).toFixed(2)}" text-anchor="middle" font-size="9" stroke="none" fill="${col}" font-family="JetBrains Mono,Cascadia Mono,Consolas,monospace">${label}</text>`;
+          g += `<text x="${(px + d * 11).toFixed(2)}" y="${(y1 - 6).toFixed(2)}" text-anchor="middle" font-size="9" stroke="none" fill="${col}" font-family="JetBrains Mono,Cascadia Mono,Consolas,monospace">${label}</text>`;
         } else {
           const s = view.flipV || 1;
           const gy = ((off * s - v0 + pad) / span) * (db.N - 1);
@@ -2902,8 +2972,8 @@
           g += `<path d="M${x0},${py.toFixed(2)} H${(x0 + 13).toFixed(2)} M${(x1 - 13).toFixed(2)},${py.toFixed(2)} H${x1}"/>`;
           g += `<path d="M${(x0 + 13).toFixed(2)},${py.toFixed(2)} l4.5 ${(d * 9).toFixed(2)}" fill="none"/>`;
           g += `<path d="M${(x1 - 13).toFixed(2)},${py.toFixed(2)} l-4.5 ${(d * 9).toFixed(2)}" fill="none"/>`;
-          g += `<text x="${(x0 + 17).toFixed(2)}" y="${(py + d * 9 + 3).toFixed(2)}" font-size="9" stroke="none" fill="${col}" font-family="Segoe UI,sans-serif">${label}</text>`;
-          g += `<text x="${(x1 - 6).toFixed(2)}" y="${(py + d * 9 + 3).toFixed(2)}" text-anchor="end" font-size="9" stroke="none" fill="${col}" font-family="Segoe UI,sans-serif">${label}</text>`;
+          g += `<text x="${(x0 + 17).toFixed(2)}" y="${(py + d * 9 + 3).toFixed(2)}" font-size="9" stroke="none" fill="${col}" font-family="JetBrains Mono,Cascadia Mono,Consolas,monospace">${label}</text>`;
+          g += `<text x="${(x1 - 6).toFixed(2)}" y="${(py + d * 9 + 3).toFixed(2)}" text-anchor="end" font-size="9" stroke="none" fill="${col}" font-family="JetBrains Mono,Cascadia Mono,Consolas,monospace">${label}</text>`;
         }
         html += `<g data-section="${label}" stroke="${col}" stroke-width="2.2" fill="none" stroke-linecap="round">${g}</g>`;
       });
@@ -2922,7 +2992,7 @@
     if (!viewOpts.solid3d) {
       const ph = document.createElement('div');
       ph.className = 'ph';
-      ph.style.cssText = 'position:absolute;inset:0;display:grid;place-items:center;font-size:11.5px;color:#a8b5a9';
+      ph.style.cssText = 'position:absolute;inset:0;display:grid;place-items:center;font-size:var(--fs-aux);color:var(--ink-3)';
       ph.textContent = '立体对照已关闭';
       cell.appendChild(ph);
       return;
@@ -2938,7 +3008,7 @@
     const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
     r.setPixelRatio(Math.min(devicePixelRatio, 2));
     r.setSize(w, h, true);
-    r.setClearColor(0xf7f9f5, 1);
+    r.setClearColor(0xfaf8f3, 1);
 
     const sc = new THREE.Scene();
     sc.add(new THREE.HemisphereLight(0xffffff, 0xd5ded3, 1.35));
@@ -2997,7 +3067,7 @@
     const topBelow = ct.row > cf.row;
     const sideRight = cs.col > cf.col;
 
-    let h = `<g stroke="#cfdacf" stroke-width=".8" stroke-dasharray="4 4" opacity=".9">`;
+    let h = `<g stroke="#C9C4B8" stroke-width=".8" stroke-dasharray="4 4" opacity=".9">`;
     if (boxes.front && boxes.top) {
       const fy = topBelow ? 300 : 0;
       const ty = topBelow ? 0 : 300;
@@ -3020,13 +3090,14 @@
       const fy = topBelow ? 300 : 0, ty = topBelow ? 0 : 300;
       const a = toLocal('front', (boxes.front.minX + boxes.front.maxX) / 2, fy);
       const b = toLocal('top', (boxes.front.minX + boxes.front.maxX) / 2, ty);
-      if (a && b) h += `<text x="${a[0] + 5}" y="${(a[1] + b[1]) / 2}" font-size="9.5" fill="#a4b4a7" font-family="Segoe UI,sans-serif">长对正</text>`;
+      // 标签压进主视图格内：落在两格分隔线上会被两个 SVG 各裁掉一半
+      if (a && b) h += `<text x="${a[0] + 8}" y="${a[1] - 7}" font-size="9.5" fill="#6E685C" font-family="JetBrains Mono,Cascadia Mono,Consolas,monospace">长对正</text>`;
     }
     if (boxes.front && boxes.side) {
       const fx = sideRight ? 300 : 0, sx = sideRight ? 0 : 300;
       const a = toLocal('front', fx, (boxes.front.minY + boxes.front.maxY) / 2);
       const b = toLocal('side', sx, (boxes.front.minY + boxes.front.maxY) / 2);
-      if (a && b) h += `<text x="${(a[0] + b[0]) / 2}" y="${a[1] - 5}" font-size="9.5" fill="#a4b4a7" font-family="Segoe UI,sans-serif">高平齐</text>`;
+      if (a && b) h += `<text x="${a[0] - 34}" y="${a[1] - 7}" font-size="9.5" fill="#6E685C" font-family="JetBrains Mono,Cascadia Mono,Consolas,monospace">高平齐</text>`;
     }
     svg.innerHTML = h;
   }
@@ -3757,13 +3828,13 @@
     svg.setAttribute('viewBox', '0 0 100 100');
     svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     let h = `<defs><pattern id="g${k}" width="8" height="8" patternUnits="userSpaceOnUse">
-      <path d="M8 0H0V8" fill="none" stroke="#eef1ec" stroke-width=".4"/></pattern></defs>
+      <path d="M8 0H0V8" fill="none" stroke="#E6E2D8" stroke-width=".4"/></pattern></defs>
       <rect width="100" height="100" fill="url(#g${k})"/>`;
 
     // 已提交的轮廓：实体用绿、孔用橙
     const cls = classifyLoops(sketch[k]);
     cls.forEach((c,loopIndex) => {
-      const col = c.isHole ? '#c0603a' : '#2f6a4f';
+      const col = c.isHole ? '#B4472A' : '#1D4F91';
       const fill = c.isHole ? 'rgba(192,96,58,.06)' : 'rgba(47,106,79,.07)';
       const record=parametric.views[k].find(l=>l.legacyIndex===loopIndex);
       const points=record?record.vertices:c.loop.map(([x,y],i)=>({id:`legacy-${loopIndex}-${i}`,x,y}));
@@ -3771,23 +3842,23 @@
       points.forEach((p,i)=>{
         const q=points[(i+1)%points.length], edge=record?ParametricSketch.edgeRef(record,p,q):{id:`e-${i}`,a:p.id,b:q.id};
         const active=activeSketchEdgeRef&&activeSketchEdgeRef.id===edge.id;
-        h += `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="${active?'#c0603a':'transparent'}" stroke-width="3" data-edge-id="${edge.id}" data-loop-id="${record?.id||''}" data-a="${p.id}" data-b="${q.id}"/>`;
-        h += `<circle cx="${p.x}" cy="${p.y}" r="${activeSketchVertexId===p.id?1.3:.75}" fill="${activeSketchVertexId===p.id?'#c0603a':col}" data-vertex-id="${p.id}" data-loop-id="${record?.id||''}"/>`;
+        h += `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="${active?'#B4472A':'transparent'}" stroke-width="3" data-edge-id="${edge.id}" data-loop-id="${record?.id||''}" data-a="${p.id}" data-b="${q.id}"/>`;
+        h += `<circle cx="${p.x}" cy="${p.y}" r="${activeSketchVertexId===p.id?1.3:.75}" fill="${activeSketchVertexId===p.id?'#B4472A':col}" data-vertex-id="${p.id}" data-loop-id="${record?.id||''}"/>`;
       });
     });
     if(constraintsVisible){
-      parametric.constraints.filter(c=>c.refs.some(r=>r.view===k)).forEach((c,i)=>{const y=8+i*4;h+=`<text x="3" y="${y}" font-size="3" fill="#4a6f8a">${c.type==='horizontal'?'H':c.type==='vertical'?'V':c.type}</text>`;});
+      parametric.constraints.filter(c=>c.refs.some(r=>r.view===k)).forEach((c,i)=>{const y=8+i*4;h+=`<text x="3" y="${y}" font-size="3" fill="#1D4F91">${c.type==='horizontal'?'H':c.type==='vertical'?'V':c.type}</text>`;});
       parametric.dimensions.filter(d=>d.refs.some(r=>r.view===k)).forEach(d=>{const text=`${d.status==='reference'?'(':''}${Number(d.actual??d.value).toFixed(2)}${d.status==='reference'?')':''}`;const color=d.outOfTolerance?'#c02020':d.status==='reference'?'#7d8f82':'#26332c';h+=`<text x="50" y="96" text-anchor="middle" font-size="4" fill="${color}" data-dimension-id="${d.id}">${text}</text>`;});
     }
 
     // 正在画的
     if (drawing.key === k && drawing.pts.length) {
       const d = drawing.pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
-      h += `<path d="${d}" fill="none" stroke="#c0603a" stroke-width=".6" stroke-dasharray="1.4 .9"/>`;
-      drawing.pts.forEach(p => { h += `<circle cx="${p[0]}" cy="${p[1]}" r=".8" fill="#c0603a"/>`; });
+      h += `<path d="${d}" fill="none" stroke="#B4472A" stroke-width=".6" stroke-dasharray="1.4 .9"/>`;
+      drawing.pts.forEach(p => { h += `<circle cx="${p[0]}" cy="${p[1]}" r=".8" fill="#B4472A"/>`; });
       if (drawing.pts.length >= 3) {
         h += `<circle cx="${drawing.pts[0][0]}" cy="${drawing.pts[0][1]}" r="2.2"
-          fill="none" stroke="#c0603a" stroke-width=".55" stroke-dasharray="1 .8"/>`;
+          fill="none" stroke="#B4472A" stroke-width=".55" stroke-dasharray="1 .8"/>`;
       }
     }
     svg.innerHTML = h;
@@ -3799,7 +3870,7 @@
     if (!host) return;
     const live = objects.filter(o => o.visible);
     if (!live.length) {
-      host.innerHTML = '<div style="position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:#a8b5a9;text-align:center;padding:20px;line-height:1.7">画完三视图后点「由三视图建形」<br>即可在立体中看到结果</div>';
+      host.innerHTML = '<div class="empty" style="position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:var(--sp-6);line-height:1.7">画完三视图后点「由三视图建形」<br>即可在立体中看到结果</div>';
       return;
     }
     host.innerHTML = '<canvas></canvas>';
@@ -3813,7 +3884,7 @@
     const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
     r.setPixelRatio(Math.min(devicePixelRatio, 2));
     r.setSize(w, h, true);   // true = 同时更新 canvas 的 CSS 尺寸
-    r.setClearColor(0xf4f6f2, 1);
+    r.setClearColor(0xfaf8f3, 1);
 
     const sc = new THREE.Scene();
     sc.add(new THREE.HemisphereLight(0xffffff, 0xd5ded3, 1.35));
@@ -4165,7 +4236,7 @@
 
       const overlay = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       overlay.setAttribute('class', 'ghost');
-      overlay.innerHTML = `<g fill="none" stroke="#4a6f8a" stroke-width=".32" opacity=".85">${ghost}</g>`;
+      overlay.innerHTML = `<g fill="none" stroke="#1D4F91" stroke-width=".32" opacity=".85">${ghost}</g>`;
       svg.appendChild(overlay);
     });
 
@@ -4175,7 +4246,7 @@
     // 底部状态
     const el = document.getElementById('sketchHint');
     if (el) {
-      el.innerHTML = `<span style="color:#2f6a4f">✓ 建形完成</span> · ${st.tri} 面 · 体积 ${Math.round(st.volume)} mm³` +
+      el.innerHTML = `<span style="color:#1D4F91">✓ 建形完成</span> · ${st.tri} 面 · 体积 ${Math.round(st.volume)} mm³` +
         (st.genus ? ` · ${st.genus} 个通孔` : ' · 无通孔') +
         ` · 回投影最大偏差 <b>${worst.toFixed(2)} mm</b>` +
         (bits.length ? ` · ${bits.join(' · ')}` : '');
@@ -4248,8 +4319,8 @@
   SHAPES.forEach(s => {
     const b = document.createElement('div');
     b.className = 'shape';
-    b.innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" stroke-width="1.4">${s.icon}</svg><span>${s.name}</span>`;
+    b.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${s.icon}</svg><span>${s.name}</span>`;
     b.onclick = () => {
       const p = Object.assign({}, DEFAULT_PARAMS[s.key]);
       const rec = addObject(s.key, p);
@@ -4773,24 +4844,21 @@
       const off = node.enabled === false;
       const bad = !isBase && st && st.ok === false;
       const badge = isBase ? 'BASE' : (bad ? 'ERR' : off ? 'OFF' : (st && st.reused ? 'CACHE' : 'OK'));
-      const color = bad ? '#b4523a' : off ? '#8a9a90' : '#2f6a4f';
       const summary = isBase
         ? node.baseType + ' ' + featureSummary(node.baseType, node.params)
         : FeatureTree.typeLabel(node.type) + ' ' + featureSummary(node.type, node.params);
       const vol = st && st.stats ? Math.round(st.stats.volume) : '—';
-      const bg = bad ? '#fdeeeb' : off ? '#f6f7f5' : '#fff';
-      const bd = bad ? '#e8c4bb' : 'var(--line-2)';
-      let html = '<div class="ftRow" data-node="' + node.id + '" style="display:flex;align-items:center;gap:4px;padding:3px 4px;border-radius:5px;margin-bottom:2px;background:' + bg + ';border:1px solid ' + bd + '">';
-      html += '<span style="font-size:10px;color:' + color + ';min-width:34px;font-family:ui-monospace,monospace">' + badge + '</span>';
-      html += '<span style="flex:1;font-size:11.5px;color:' + (off ? '#8a9a90' : 'var(--ink)') + ';text-decoration:' + (off ? 'line-through' : 'none') + ';overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + escapeHtml(summary) + '">' + escapeHtml(summary) + '</span>';
-      html += '<span style="font-size:10px;color:var(--ink-3);min-width:46px;text-align:right;font-variant-numeric:tabular-nums">' + vol + '</span>';
+      let html = '<div class="ftRow' + (bad ? ' is-bad' : off ? ' is-off' : '') + '" data-node="' + node.id + '">';
+      html += '<span class="ftBadge">' + badge + '</span>';
+      html += '<span class="ftSum" title="' + escapeHtml(summary) + '">' + escapeHtml(summary) + '</span>';
+      html += '<span class="ftVol">' + vol + '</span>';
       if (isBase) {
-        html += '<span style="width:70px"></span>';
+        html += '<span style="width:104px"></span>';
       } else {
-        html += '<button class="btn" data-act="toggle" data-id="' + node.id + '" title="启用/禁用" style="padding:0 4px;font-size:11px">' + (off ? '开' : '关') + '</button>';
-        html += '<button class="btn" data-act="up" data-id="' + node.id + '" title="上移" style="padding:0 4px;font-size:11px">↑</button>';
-        html += '<button class="btn" data-act="down" data-id="' + node.id + '" title="下移" style="padding:0 4px;font-size:11px">↓</button>';
-        html += '<button class="btn" data-act="del" data-id="' + node.id + '" title="删除" style="padding:0 4px;font-size:11px">×</button>';
+        html += '<button class="btn" data-act="toggle" data-id="' + node.id + '" title="启用/禁用">' + (off ? '开' : '关') + '</button>';
+        html += '<button class="btn" data-act="up" data-id="' + node.id + '" title="上移" aria-label="上移"></button>';
+        html += '<button class="btn" data-act="down" data-id="' + node.id + '" title="下移" aria-label="下移"></button>';
+        html += '<button class="btn" data-act="del" data-id="' + node.id + '" title="删除" aria-label="删除"></button>';
       }
       html += '</div>';
       return html;
@@ -4799,7 +4867,7 @@
     let html = rowHtml(tree.base, true);
     tree.features.forEach(function (f) { html += rowHtml(f, false); });
     const errStep = steps.find(function (s) { return s.ok === false; });
-    if (errStep) html += '<div class="hint" style="color:#b4523a;margin-top:4px">' + escapeHtml(errStep.label) + '：' + escapeHtml(errStep.error || '') + '</div>';
+    if (errStep) html += '<div class="hint" style="color:#B4472A;margin-top:4px">' + escapeHtml(errStep.label) + '：' + escapeHtml(errStep.error || '') + '</div>';
     const okSteps = steps.filter(function (s) { return s.ok; });
     const last = okSteps[okSteps.length - 1];
     if (last && last.stats) html += '<div class="hint" style="margin-top:4px">末步输出：' + last.stats.tri + ' 面 · ' + Math.round(last.stats.volume) + ' mm³</div>';
@@ -5047,7 +5115,7 @@
   };
   document.getElementById('delBtn').onclick = () => { if (activeId) removeObject(activeId); };
   document.getElementById('howBtn').onclick = () => {
-    toast('拖动旋转视角 · 滚轮缩放 · 点击选中物体 · 右侧「形体库」加形体 · 「布尔」做并/差/交 · 按 F1 看全部快捷键');
+    toast('拖动旋转视角 · 滚轮缩放 · 点击选中物体 · 左侧「形体库」加形体 · 「布尔」做并/差/交 · 按 F1 看全部快捷键');
   };
 
   document.getElementById('chipsModel').onclick = e => {
@@ -5217,9 +5285,9 @@
   function drawAxisWidget() {
     const cx = 20, cy = 26, L = 12;
     const dirs = [
-      { v: new V3(1, 0, 0), c: '#c0603a', t: 'X' },
-      { v: new V3(0, 1, 0), c: '#2f6a4f', t: 'Y' },
-      { v: new V3(0, 0, 1), c: '#4a6f8a', t: 'Z' }
+      { v: new V3(1, 0, 0), c: '#B4472A', t: 'X' },
+      { v: new V3(0, 1, 0), c: '#1D4F91', t: 'Y' },
+      { v: new V3(0, 0, 1), c: '#1D4F91', t: 'Z' }
     ];
     const rot = new THREE.Matrix4().extractRotation(camera.matrixWorldInverse);
     let h = '';
@@ -5228,7 +5296,7 @@
       h += `<line x1="${cx}" y1="${cy}" x2="${cx + p.x * L}" y2="${cy - p.y * L}"
         stroke="${d.c}" stroke-width="1.4" stroke-linecap="round"/>`;
       h += `<text x="${cx + p.x * (L + 6)}" y="${cy - p.y * (L + 6) + 3}" font-size="8"
-        fill="${d.c}" text-anchor="middle" font-family="Segoe UI,sans-serif">${d.t}</text>`;
+        fill="${d.c}" text-anchor="middle" font-family="JetBrains Mono,Cascadia Mono,Consolas,monospace">${d.t}</text>`;
     });
     axisWidget.innerHTML = h;
   }
@@ -5241,14 +5309,14 @@
       mask.id = 'askMask';
       mask.style.cssText = 'position:fixed;inset:0;z-index:120;background:rgba(12,20,16,.42);display:flex;align-items:center;justify-content:center';
       const box = document.createElement('div');
-      box.style.cssText = 'width:340px;max-width:92vw;background:var(--panel,#fff);color:var(--ink,#1d2923);border:1px solid var(--line-2);border-radius:10px;padding:16px;box-shadow:0 18px 44px rgba(0,0,0,.28)';
+      box.style.cssText = 'width:340px;max-width:92vw;background:var(--panel);color:var(--ink);border:1px solid var(--line-2);border-radius:10px;padding:16px;box-shadow:0 18px 44px rgba(0,0,0,.28)';
       const label = document.createElement('div');
       label.textContent = title;
       label.style.cssText = 'font-size:13px;margin-bottom:8px';
       const input = document.createElement('input');
       input.type = o.numeric ? 'number' : 'text';
       input.value = value == null ? '' : String(value);
-      input.style.cssText = 'width:100%;height:30px;padding:0 8px;border:1px solid var(--line-2);border-radius:6px;background:var(--panel,#fff);color:var(--ink,#1d2923);font:13px/1.4 inherit';
+      input.style.cssText = 'width:100%;height:30px;padding:0 8px;border:1px solid var(--line-2);border-radius:6px;background:var(--panel);color:var(--ink);font:13px/1.4 inherit';
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:12px';
       const cancel = document.createElement('button');
@@ -5293,7 +5361,7 @@
     actions.forEach(act => {
       const b = document.createElement('button');
       b.textContent = act.label;
-      b.style.cssText = 'margin-left:8px;border:1px solid rgba(255,255,255,.55);background:none;color:#fff;font:inherit;font-size:12px;padding:1px 9px;border-radius:5px;cursor:pointer';
+      b.style.cssText = 'margin-left:8px;border:1px solid rgba(255,255,255,.55);background:none;color:#fff;font:inherit;font-size:12px;padding:1px 9px;border-radius:var(--r-ctrl);cursor:pointer';
       b.onclick = () => { clearTimeout(toastTimer); el.classList.remove('on'); act.fn(); };
       el.appendChild(b);
     });
@@ -5326,7 +5394,7 @@
   /* ---------- 失败可修高亮 ----------
      布尔/剖切/修复失败或结果为空时：
        1. 把参与运算的物体用红色线框标在画布上（穿透显示，不会被零件挡住）
-       2. toast 里给「检查开放边」「模型修复」两个一键动作，直接跳到右侧修复面板
+       2. toast 里给「检查开放边」「模型修复」两个一键动作，直接跳到左侧修复面板
      线框 9 秒后自动消失，任何一次成功运算也会清掉。 */
   const failMark = { group: null, timer: null };
 
@@ -5667,7 +5735,7 @@
     let start = null;
     const overlay = document.createElement('div');
     overlay.id = 'boxSelRect';
-    overlay.style.cssText = 'position:fixed;border:1px solid #2f6a4f;background:rgba(47,106,79,.08);pointer-events:none;display:none;z-index:40';
+    overlay.style.cssText = 'position:fixed;border:1px solid #1D4F91;background:rgba(47,106,79,.08);pointer-events:none;display:none;z-index:40';
     document.body.appendChild(overlay);
 
     canvas.addEventListener('pointerdown', e => {
@@ -5889,7 +5957,7 @@
     if (!el) {
       el = document.createElement('div');
       el.id = 'handleReadout';
-      el.style.cssText = 'position:fixed;padding:2px 7px;background:#26443a;color:#fff;font-size:11px;border-radius:4px;pointer-events:none;z-index:50;display:none';
+      el.style.cssText = 'position:fixed;padding:var(--sp-1) var(--sp-2);background:var(--ink);color:#fff;font-size:var(--fs-aux);border-radius:var(--r-ctrl);pointer-events:none;z-index:50;display:none;font-variant-numeric:tabular-nums';
       document.body.appendChild(el);
     }
     if (!text) { el.style.display = 'none'; return; }
@@ -5963,7 +6031,7 @@
       inp = document.createElement('input');
       inp.id = 'handleInput';
       inp.type = 'text';
-      inp.style.cssText = 'position:fixed;z-index:93;display:none;height:26px;line-height:24px;font-size:12px;padding:0 6px;border:1px solid var(--green);border-radius:4px;background:#fff;box-shadow:var(--sh-2);width:110px';
+      inp.style.cssText = 'position:fixed;z-index:93;display:none;height:28px;line-height:26px;font-size:var(--fs-ctrl);padding:0 var(--sp-2);border:1px solid var(--accent);border-radius:var(--r-ctrl);background:var(--control);color:var(--ink);box-shadow:var(--sh-2);width:112px';
       document.body.appendChild(inp);
     }
     canvas.addEventListener('dblclick', e => {
@@ -6032,8 +6100,8 @@
   /* ---------- 新手引导 ---------- */
   const ONBOARD_KEY = 'drawing-studio:onboarded';
   const onboardSteps = [
-    { title: '添加模型', body: '在右侧「形体库」点一个形体（比如长方体），它会出现在画布中央。' },
-    { title: '修改尺寸', body: '选中模型后，右侧「变换 → 目标尺寸」填入长宽高，点「按目标尺寸缩放」即可精确改尺寸。' },
+    { title: '添加模型', body: '在左侧「形体库」点一个形体（比如长方体），它会出现在画布中央。' },
+    { title: '修改尺寸', body: '选中模型后，左侧「变换 → 目标尺寸」填入长宽高，点「按目标尺寸缩放」即可精确改尺寸。' },
     { title: '查看工程投影', body: '点顶部「三视图」，可切换第一/第三角法、图幅、剖切符号，并「导出三视图」为 SVG 图纸。' }
   ];
   let onboardIndex = 0;
@@ -6045,7 +6113,7 @@
     if (!body || !panel) return;
     panel.style.display = 'block';
     const s = onboardSteps[onboardIndex];
-    body.innerHTML = '<strong style="color:var(--ink)">' + s.title + '</strong><br>' + s.body;
+    body.innerHTML = '<strong>' + s.title + '</strong><br>' + s.body;
     if (step) step.textContent = (onboardIndex + 1) + ' / ' + onboardSteps.length;
     const prev = document.getElementById('obPrev');
     if (prev) prev.disabled = onboardIndex === 0;
@@ -6074,15 +6142,10 @@
     // 首启只留教程选课这一套（tutorial.js），三步卡改成「上手」按钮按需打开
     bindQuickStart();
 
-  /* 右栏顶部的「加形体 / 照图纸建 / 上手」常驻入口 */
+  /* 左栏顶部的「加形体 / 照图纸建 / 上手」常驻入口 */
   function openSection(id) {
-    const sec = document.getElementById(id);
+    const sec = expandPanelSec(id);
     if (!sec) return;
-    sec.classList.remove('collapsed');
-    try {
-      const list = Array.from(document.querySelectorAll('#rightPanel .sec.collapsed')).map(s => s.id).filter(Boolean);
-      localStorage.setItem('ds.collapsedSecs', JSON.stringify(list));
-    } catch (e) {}
     try { sec.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { sec.scrollIntoView(); }
   }
 
@@ -6126,7 +6189,7 @@
     if (show) {
       const body = document.getElementById('shortcutsBody');
       if (body) body.innerHTML = SHORTCUTS.map(([k, v]) =>
-        '<div style="display:flex;gap:12px"><code style="min-width:132px;color:var(--green-deep)">' + k + '</code><span>' + v + '</span></div>').join('');
+        '<div class="sc-row"><kbd>' + k + '</kbd><span>' + v + '</span></div>').join('');
       el.style.display = 'flex';
     } else el.style.display = 'none';
   }
@@ -6343,7 +6406,7 @@
   const drawingForm = { template: 'bracket', values: {}, groupsOpen: {}, sourceObjId: null, sources: {}, genericChain: null };
   let drawingLivePreview = null; // 半透明三维预览，不进 objects 列表
   const MAT_DRAW_PREVIEW = new THREE.MeshStandardMaterial({
-    color: 0x6aa88a, roughness: 0.55, metalness: 0.02, transparent: true, opacity: 0.38, depthWrite: false
+    color: 0x1d4f91, roughness: 0.55, metalness: 0.02, transparent: true, opacity: 0.34, depthWrite: false
   });
 
   function initDrawingForm() {
@@ -6381,22 +6444,22 @@
     const base = chain.base || { kind: 'baseCylinder', params: { dia: 88, h: 14 } };
     let html = '';
     html += '<div class="dp-fold" data-group="base"><button type="button" class="dp-hd">基体</button><div class="dp-body">';
-    html += '<div class="row" style="gap:6px;margin-bottom:5px"><label style="width:78px;font-size:11.5px">类型</label>'
-      + '<select data-gc-base-kind style="flex:1;font-size:11.5px">'
+    html += '<div class="row"><label style="font-size:var(--fs-aux)">类型</label>'
+      + '<select data-gc-base-kind style="flex:1;font-size:var(--fs-ctrl)">'
       + '<option value="baseCylinder"' + (base.kind === 'baseCylinder' ? ' selected' : '') + '>圆柱基体</option>'
       + '<option value="baseBox"' + (base.kind === 'baseBox' ? ' selected' : '') + '>方体基体</option>'
       + '</select></div>';
     const bp = base.params || {};
     if (base.kind === 'baseBox') {
       [['sx','长 X'],['sy','高 Y'],['sz','宽 Z']].forEach(([k,lab]) => {
-        html += '<div class="row" style="gap:6px;margin-bottom:5px"><label style="width:78px;font-size:11.5px">' + lab + '</label>'
-          + '<input type="number" data-gc-base="' + k + '" value="' + (bp[k] != null ? bp[k] : 0) + '" step="0.5" style="flex:1;font-size:11.5px"></div>';
+        html += '<div class="row"><label style="font-size:var(--fs-aux)">' + lab + '</label>'
+          + '<input type="number" data-gc-base="' + k + '" value="' + (bp[k] != null ? bp[k] : 0) + '" step="0.5" style="flex:1;font-size:var(--fs-ctrl)"></div>';
       });
     } else {
-      html += '<div class="row" style="gap:6px;margin-bottom:5px"><label style="width:78px;font-size:11.5px">ø 直径</label>'
-        + '<input type="number" data-gc-base="dia" value="' + (bp.dia != null ? bp.dia : 88) + '" step="0.5" style="flex:1;font-size:11.5px"></div>';
-      html += '<div class="row" style="gap:6px;margin-bottom:5px"><label style="width:78px;font-size:11.5px">高度</label>'
-        + '<input type="number" data-gc-base="h" value="' + (bp.h != null ? bp.h : 14) + '" step="0.5" style="flex:1;font-size:11.5px"></div>';
+      html += '<div class="row"><label style="font-size:var(--fs-aux)">ø 直径</label>'
+        + '<input type="number" data-gc-base="dia" value="' + (bp.dia != null ? bp.dia : 88) + '" step="0.5" style="flex:1;font-size:var(--fs-ctrl)"></div>';
+      html += '<div class="row"><label style="font-size:var(--fs-aux)">高度</label>'
+        + '<input type="number" data-gc-base="h" value="' + (bp.h != null ? bp.h : 14) + '" step="0.5" style="flex:1;font-size:var(--fs-ctrl)"></div>';
     }
     if (base.bindingText) html += '<div class="dp-note" style="color:#2a6">' + base.bindingText + '</div>';
     html += '</div></div>';
@@ -6411,16 +6474,16 @@
       }
       Object.keys(params).forEach(k => {
         if (typeof params[k] === 'boolean') {
-          html += '<div class="row" style="gap:6px;margin-bottom:5px"><label style="width:78px;font-size:11.5px">' + k + '</label>'
-            + '<select data-gc-f="' + idx + '" data-gc-k="' + k + '" style="flex:1;font-size:11.5px">'
+          html += '<div class="row"><label style="font-size:var(--fs-aux)">' + k + '</label>'
+            + '<select data-gc-f="' + idx + '" data-gc-k="' + k + '" style="flex:1;font-size:var(--fs-ctrl)">'
             + '<option value="true"' + (params[k] ? ' selected' : '') + '>是</option>'
             + '<option value="false"' + (!params[k] ? ' selected' : '') + '>否</option></select></div>';
         } else {
-          html += '<div class="row" style="gap:6px;margin-bottom:5px"><label style="width:78px;font-size:11.5px">' + k + '</label>'
-            + '<input type="number" data-gc-f="' + idx + '" data-gc-k="' + k + '" value="' + params[k] + '" step="0.5" style="flex:1;font-size:11.5px"></div>';
+          html += '<div class="row"><label style="font-size:var(--fs-aux)">' + k + '</label>'
+            + '<input type="number" data-gc-f="' + idx + '" data-gc-k="' + k + '" value="' + params[k] + '" step="0.5" style="flex:1;font-size:var(--fs-ctrl)"></div>';
         }
       });
-      html += '<div style="display:flex;gap:5px;margin-top:4px">'
+      html += '<div style="display:flex;gap:var(--sp-2);margin-top:var(--sp-1)">'
         + '<button type="button" class="btn" data-gc-bind="' + idx + '" style="font-size:11px;flex:1">绑定标注</button>'
         + '<button type="button" class="btn" data-gc-del="' + idx + '" style="font-size:11px">删除</button></div>';
       html += '</div></div>';
@@ -6532,21 +6595,21 @@
         const title = spec.note || '';
         const src = drawingForm.sources && drawingForm.sources[k];
         const srcText = src ? (typeof src === 'string' ? src : (DrawingParams.formatSource ? DrawingParams.formatSource(src) : '')) : '';
-        html += '<div class="row" style="gap:6px;margin-bottom:5px">'
-          + '<label style="width:78px;font-size:11.5px" title="' + title + '">' + hint + label + '</label>'
+        html += '<div class="row">'
+          + '<label style="font-size:var(--fs-aux)" title="' + title + '">' + hint + label + '</label>'
           + '<input type="number" data-dp="' + k + '" value="' + val + '" step="0.5" '
-          + 'min="' + spec.min + '" max="' + spec.max + '" title="' + title + '" style="flex:1;font-size:11.5px">'
-          + '<span class="u" data-dp-unit="' + k + '" style="width:22px;font-size:10.5px">' + dpUnitText(spec, val) + '</span>'
+          + 'min="' + spec.min + '" max="' + spec.max + '" title="' + title + '" style="flex:1;font-size:var(--fs-ctrl)">'
+          + '<span class="u" data-dp-unit="' + k + '" style="width:22px;font-size:var(--fs-aux)">' + dpUnitText(spec, val) + '</span>'
           + '</div>';
         if (srcText) {
-          html += '<div class="dp-note" style="margin:-2px 0 6px 84px;color:#2a6;font-size:10.5px">' + srcText + '</div>';
+          html += '<div class="dp-note" style="margin:0 0 var(--sp-2) 84px;color:#2a6;font-size:var(--fs-aux)">' + srcText + '</div>';
         }
       });
       if (group.sideAxis) {
         const ax = drawingForm.values.sideHoleAxis || 'z';
-        html += '<div class="row" style="gap:6px;margin-bottom:5px">'
-          + '<label style="width:78px;font-size:11.5px">侧孔轴向</label>'
-          + '<select data-dp-axis="sideHoleAxis" style="flex:1;font-size:11.5px" title="侧面通孔的钻入方向，X/Z 为水平">'
+        html += '<div class="row">'
+          + '<label style="font-size:var(--fs-aux)">侧孔轴向</label>'
+          + '<select data-dp-axis="sideHoleAxis" style="flex:1;font-size:var(--fs-ctrl)" title="侧面通孔的钻入方向，X/Z 为水平">'
           + '<option value="z"' + (ax === 'z' ? ' selected' : '') + '>Z 水平（前后）</option>'
           + '<option value="x"' + (ax === 'x' ? ' selected' : '') + '>X 水平（左右）</option>'
           + '<option value="y"' + (ax === 'y' ? ' selected' : '') + '>Y 竖直</option>'
@@ -6592,14 +6655,8 @@
   }
 
   function focusDrawingStep(n) {
-    const sec = document.getElementById('secDrawing');
+    const sec = expandPanelSec('secDrawing');
     if (sec) {
-      sec.classList.remove('collapsed');
-      try {
-        const key = 'ds.collapsedSecs';
-        const list = JSON.parse(localStorage.getItem(key) || '[]').filter(id => id !== 'secDrawing');
-        localStorage.setItem(key, JSON.stringify(list));
-      } catch (e) {}
       setMode('model');
       sec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
@@ -6663,7 +6720,7 @@
     if (!out) return;
     const r = DrawingParams.build(drawingForm.template, drawingBuildInput());
     if (!r.ok) {
-      out.style.color = '#b4523a';
+      out.style.color = '#B4472A';
       out.textContent = r.errors.map(e => e.message).join('\n');
       clearDrawingLivePreview();
       return;
@@ -6873,7 +6930,7 @@
     const preview = document.getElementById('dpPreview');
     const verb = target ? '已更新。' : '已生成。';
     if (preview && check.msg) {
-      preview.style.color = check.warn ? '#b4523a' : 'var(--ink-2)';
+      preview.style.color = check.warn ? '#B4472A' : 'var(--ink-2)';
       preview.textContent = (check.warn ? '请核对：' : verb) + check.msg;
     }
     toast((check.warn ? '请核对：' : (target ? '已更新 ' : '已生成 '))
@@ -7171,11 +7228,11 @@
       const spec = DrawingParams.SPECS[a.key];
       const label = spec ? spec.label : (a.key || '待定');
       const pct = Math.round(a.confidence * 100);
-      const color = a.confidence >= 0.7 ? '#2f6a4f' : a.confidence >= 0.45 ? '#a8761d' : '#8a9a90';
+      const color = a.confidence >= 0.7 ? '#1D4F91' : a.confidence >= 0.45 ? '#8A5A00' : '#6E685C';
       const fromPos = a.from === 'position' || (a.evidence && a.evidence.indexOf('位置线索') >= 0);
-      return '<label style="display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;border:1px solid var(--line-2);margin-bottom:3px;cursor:pointer">'
+      return '<label style="display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-1) var(--sp-2);border-radius:var(--r-ctrl);border:1px solid var(--line-2);margin-bottom:3px;cursor:pointer">'
         + '<input type="checkbox" data-ns-key="' + (a.key || '') + '" data-ns-val="' + a.value + '" ' + (checked ? 'checked' : '') + ' style="flex:0 0 auto">'
-        + '<span style="font-size:11.5px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + a.evidence + '">'
+        + '<span style="font-size:var(--fs-aux);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + a.evidence + '">'
         + (fromPos ? '◎ ' : '') + label + '</span>'
         + '<span style="font-size:12px;font-weight:600;min-width:42px;text-align:right">' + a.value + '</span>'
         + '<span style="font-size:10px;color:' + color + ';min-width:32px;text-align:right">' + pct + '%</span>'
@@ -7184,43 +7241,43 @@
 
     let html = '<div style="display:flex;align-items:center;gap:8px;margin:6px 0 4px;flex-wrap:wrap">'
       + '<span style="font-size:11px;color:var(--ink-3)">共 ' + r.summary.totalTokens + ' 条</span>'
-      + '<span style="font-size:11px;color:#2f6a4f">高置信 ' + r.summary.highConfidence + '</span>'
-      + '<span style="font-size:11px;color:#a8761d">待确认 ' + r.summary.needsConfirm + '</span>';
+      + '<span style="font-size:11px;color:#1D4F91">高置信 ' + r.summary.highConfidence + '</span>'
+      + '<span style="font-size:11px;color:#8A5A00">待确认 ' + r.summary.needsConfirm + '</span>';
     if (r.positionApplied && r.positionApplied.length) {
-      html += '<span style="font-size:11px;color:#2f6a4f">位置改判 ' + r.positionApplied.length + '</span>';
+      html += '<span style="font-size:11px;color:#1D4F91">位置改判 ' + r.positionApplied.length + '</span>';
     }
     html += '</div>';
 
     /* 位置线索改判记录 */
     if (r.positionApplied && r.positionApplied.length) {
-      html += '<div style="margin:4px 0 6px;padding:5px 7px;background:#f2f8f4;border:1px solid #cfe3d7;border-radius:5px;font-size:10.5px;color:#2f6a4f;line-height:1.6">';
+      html += '<div style="margin:4px 0 6px;padding:var(--sp-1) var(--sp-2);background:var(--sel-bg);border:1px solid var(--sel-line);border-radius:var(--r-ctrl);font-size:var(--fs-aux);color:#1D4F91;line-height:1.6">';
       html += r.positionApplied.map(p => '◎ ' + p.reason).join('<br>');
       html += '</div>';
     }
 
     if (high.length) {
-      html += '<div style="font-size:10.5px;color:#2f6a4f;margin:8px 0 3px">✓ 高置信（已勾选）</div>';
+      html += '<div style="font-size:var(--fs-aux);color:#1D4F91;margin:var(--sp-2) 0 var(--sp-1)">✓ 高置信（已勾选）</div>';
       html += high.map(a => row(a, true)).join('');
     }
     if (mid.length) {
-      html += '<div style="font-size:10.5px;color:#a8761d;margin:9px 0 3px">? 需确认</div>';
+      html += '<div style="font-size:var(--fs-aux);color:#8A5A00;margin:var(--sp-2) 0 var(--sp-1)">? 需确认</div>';
       html += mid.map(a => row(a, false)).join('');
     }
     if (low.length) {
       const realLow = low.filter(a => a.key);
       if (realLow.length) {
-        html += '<div style="font-size:10.5px;color:var(--ink-3);margin:9px 0 3px">· 低置信（请对照图纸）</div>';
+        html += '<div style="font-size:var(--fs-aux);color:var(--ink-3);margin:var(--sp-2) 0 var(--sp-1)">· 低置信（请对照图纸）</div>';
         html += realLow.map(a => row(a, false)).join('');
       }
     }
     if (r.unmatched.length) {
-      html += '<div style="font-size:10.5px;color:var(--ink-3);margin:9px 0 3px">未分配</div>';
+      html += '<div style="font-size:var(--fs-aux);color:var(--ink-3);margin:var(--sp-2) 0 var(--sp-1)">未分配</div>';
       html += r.unmatched.map(u =>
-        '<div style="padding:4px 6px;font-size:11px;color:var(--ink-3);border:1px dashed var(--line-2);border-radius:5px;margin-bottom:3px">'
+        '<div style="padding:var(--sp-1) var(--sp-2);font-size:11px;color:var(--ink-3);border:1px dashed var(--line-2);border-radius:var(--r-ctrl);margin-bottom:3px">'
         + u.raw + ' — ' + u.reason + '</div>').join('');
     }
     if (r.warnings.length) {
-      html += '<div style="margin:8px 0 3px;padding:6px 8px;background:#fdf3ef;border:1px solid #e8c4bb;border-radius:5px;font-size:11px;color:#b4523a">'
+      html += '<div style="margin:var(--sp-2) 0 var(--sp-1);padding:6px 8px;background:var(--warn-soft);border:1px solid rgba(180,71,42,.35);border-radius:var(--r-ctrl);font-size:11px;color:#B4472A">'
         + r.warnings.map(w => '⚠ ' + w).join('<br>') + '</div>';
     }
 
@@ -7325,7 +7382,7 @@
     // 标记点击点
     const ctx = canvas.getContext('2d');
     ctx.save();
-    ctx.strokeStyle = '#b4523a';
+    ctx.strokeStyle = '#B4472A';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(x, y, 7, 0, Math.PI * 2);
@@ -7396,19 +7453,19 @@
     const list = document.getElementById('dgpList');
     if (!list) return;
     if (!drawingPick.pending.length) {
-      list.innerHTML = '<div class="hint" style="font-size:10.5px">还没有标记。在图上点位置 → 输入数值 → 点「加入」</div>';
+      list.innerHTML = '<div class="hint" style="font-size:var(--fs-aux)">还没有标记。在图上点位置 → 输入数值 → 点「加入」</div>';
       return;
     }
-    list.innerHTML = '<div style="font-size:10.5px;color:var(--ink-3);margin-bottom:4px">已标记 ' + drawingPick.pending.length + ' 条</div>'
+    list.innerHTML = '<div style="font-size:var(--fs-aux);color:var(--ink-3);margin-bottom:var(--sp-1)">已标记 ' + drawingPick.pending.length + ' 条</div>'
       + drawingPick.pending.map((m, i) => {
         const spec = m.key ? DrawingParams.SPECS[m.key] : null;
         const label = spec ? spec.label : (m.key || '未判定');
         const pct = Math.round(m.confidence * 100);
-        const color = m.confidence >= 0.7 ? '#2f6a4f' : m.confidence >= 0.5 ? '#a8761d' : '#8a9a90';
-        return '<div style="display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid var(--line-2);border-radius:5px;margin-bottom:3px;font-size:11.5px">'
-          + '<span style="flex:0 0 auto;color:var(--ink-3);font-size:10.5px">' + m.raw + '</span>'
+        const color = m.confidence >= 0.7 ? '#1D4F91' : m.confidence >= 0.5 ? '#8A5A00' : '#6E685C';
+        return '<div style="display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-1) var(--sp-2);border:1px solid var(--line-2);border-radius:var(--r-ctrl);margin-bottom:3px;font-size:var(--fs-aux)">'
+          + '<span style="flex:0 0 auto;color:var(--ink-3);font-size:var(--fs-aux)">' + m.raw + '</span>'
           + '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + m.evidence + '">→ ' + label + '</span>'
-          + '<span style="color:' + color + ';font-size:10.5px">' + pct + '%</span>'
+          + '<span style="color:' + color + ';font-size:var(--fs-aux)">' + pct + '%</span>'
           + '<button class="btn dgp-del" data-idx="' + i + '" style="padding:0 5px;font-size:10px">×</button>'
           + '</div>';
       }).join('');
@@ -7499,9 +7556,9 @@
     el.id = 'objContextMenu';
     el.style.cssText = [
       'position:fixed', 'z-index:90', 'display:none',
-      'background:#fff', 'border:1px solid #d5dcd3', 'border-radius:8px',
-      'box-shadow:0 6px 20px rgba(38,51,44,.16)', 'padding:4px',
-      'min-width:132px', 'font-size:12.5px'
+      'background:var(--panel)', 'border:1px solid var(--line-2)', 'border-radius:var(--r-box)',
+      'box-shadow:var(--sh-3)', 'padding:var(--sp-1)',
+      'min-width:140px', 'font-size:var(--fs-ctrl)'
     ].join(';');
     document.body.appendChild(el);
     ctxMenu.el = el;
@@ -7514,8 +7571,7 @@
   }
 
   function ctxItem(id, label, danger) {
-    return '<div class="ctx-item" data-act="' + id + '" style="padding:6px 10px;border-radius:5px;cursor:pointer;'
-      + (danger ? 'color:#b4523a;' : 'color:var(--ink);') + '">' + label + '</div>';
+    return '<div class="ctx-item' + (danger ? ' is-danger' : '') + '" data-act="' + id + '">' + label + '</div>';
   }
 
   function showObjectContextMenu(rec, clientX, clientY) {
@@ -7525,16 +7581,15 @@
 
     let html = '';
     if (o) {
-      html += '<div style="padding:4px 10px 6px;font-size:11px;color:var(--ink-3);border-bottom:1px solid #eef1ee;margin-bottom:3px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'
-        + String(o.name || '模型') + '</div>';
+      html += '<div class="ctx-head">' + String(o.name || '模型') + '</div>';
       html += ctxItem('delete', '删除', true);
       html += ctxItem('hide', o.visible === false ? '显示' : '隐藏');
       html += ctxItem('dup', '复制一份');
       html += ctxItem('inspect', '模型检查');
-      html += '<div style="height:1px;background:#eef1ee;margin:3px 0"></div>';
+      html += '<div class="ctx-sep"></div>';
       html += ctxItem('clear', '清空所有模型', true);
     } else {
-      html += '<div style="padding:4px 10px 6px;font-size:11px;color:var(--ink-3);border-bottom:1px solid #eef1ee;margin-bottom:3px">空白处</div>';
+      html += '<div class="ctx-head">空白处</div>';
       html += ctxItem('fitview', '全部适配视窗');
       html += ctxItem('clear', '清空所有模型', true);
     }
@@ -7551,8 +7606,6 @@
     el.style.top = Math.max(4, y) + 'px';
 
     el.querySelectorAll('.ctx-item').forEach(function (item) {
-      item.addEventListener('mouseenter', function () { item.style.background = '#f2f5f2'; });
-      item.addEventListener('mouseleave', function () { item.style.background = 'transparent'; });
       item.onclick = function (ev) {
         ev.stopPropagation();
         runContextAction(item.dataset.act);
@@ -7829,7 +7882,7 @@
           }
         }
       } catch (e) { console.warn('自动恢复备份失败', e); }
-      if (!restored) toast('空白画布：从右侧「形体库」加一个形体，或用「从图纸参数建模」照图纸建');
+      if (!restored) toast('空白画布：从左侧「形体库」加一个形体，或用「从图纸参数建模」照图纸建');
     }
     const m0 = q.get('mode');
     if (m0 === 'views' || m0 === 'from') setMode(m0);

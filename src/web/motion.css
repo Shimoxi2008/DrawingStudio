@@ -1,0 +1,218 @@
+/* ============================================================
+   motion.css — 工程制图建模台 · 动效与发光层
+
+   对应视频「16 种 UI 动效」里的 7 种：1 Spotlight、2 Scroll Reveal、
+   4 Magnetic Button、6 3D Tilt、13 Stagger、15 Spring、16 Easing。
+   外加发光：鼠标聚光、卡片悬停发光、边缘流光。
+
+   约定
+   · 颜色只走 token；发光用 --glow / --glow-soft，不引入新色相
+   · 只动 transform / opacity（发光层只动 opacity）
+   · 不写 !important
+   · 全部响应 prefers-reduced-motion
+   · 删掉本文件 + motion.js = 完全回退
+
+   接法：放在 ui-polish.css 之后
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   16 Easing —— 全站一条减速曲线
+   起步快、落位稳。控件的过渡只写颜色类属性 + transform，
+   不再用 transition:all（那会连宽高一起过渡，弱机器上卡）。
+   ------------------------------------------------------------ */
+:root{
+  /* 15 Spring：阻尼弹簧采样（ζ=0.78，320ms，过冲约 2%） */
+  --fx-spring:linear(0, .0744 4.5%, .2363 9.1%, .4209 13.6%, .5925 18.2%, .7345 22.7%, .8423 27.3%, .9184 31.8%, .9681 36.4%, .9976 40.9%, 1.0130 45.5%, 1.0191 50.0%, 1.0197 54.5%, 1.0173 59.1%, 1.0138 63.6%, 1.0102 68.2%, 1.0069 72.7%, 1.0044 77.3%, 1.0025 81.8%, 1.0012 86.4%, 1.0004 90.9%, .9999 95.5%, 1);
+  /* 离场：更快，不让用户等 */
+  --fx-ease-in:cubic-bezier(.5,0,.9,.3);
+
+  --fx-t-micro:140ms;
+  --fx-t-ui:200ms;
+  --fx-t-pop:320ms;
+  --fx-t-out:160ms;
+  --fx-stagger:50ms;
+  --fx-rise:420ms;
+}
+
+@keyframes fx-pop{
+  from{opacity:0;transform:scale(.95) translateY(4px)}
+  to{opacity:1;transform:none}
+}
+@keyframes fx-rise{
+  from{opacity:0;transform:translateY(10px)}
+  to{opacity:1;transform:none}
+}
+
+/* ------------------------------------------------------------
+   15 Spring —— 浮层从 0.95 长到 1，带一点过冲
+   这些元素由 JS 用 style.display 开关；从 display:none 变成可见时
+   关键帧会重新跑一遍，所以不需要改 app.js。
+   backwards 而不是 both：动画结束后不再占着 transform，
+   否则会压掉 :active 的按下反馈。
+   ------------------------------------------------------------ */
+#prefsPopover,
+#tbPopover,
+#objContextMenu,
+#onboard,
+#tut-card,
+#shortcuts > div,
+#dgpOverlay > div,
+#aiKeyDialog > div,
+#cpOverlay:not([hidden]) #cpDialog,
+#boolFloat.on{
+  animation:fx-pop var(--fx-t-pop) var(--fx-spring) backwards;
+}
+
+/* Toast：进场走弹簧，离场走快曲线 */
+.toast{
+  transform:translateX(-50%) translateY(8px);
+  transition:opacity var(--fx-t-out) var(--fx-ease-in),
+             transform var(--fx-t-out) var(--fx-ease-in);
+}
+.toast.on{
+  opacity:1;
+  transform:translateX(-50%);
+  transition:opacity var(--fx-t-ui) var(--ease),
+             transform var(--fx-t-pop) var(--fx-spring);
+}
+
+/* ------------------------------------------------------------
+   13 Stagger —— 一组元素按顺序入场
+   --fx-i 由 motion.js 写在元素上；min(...,12) 封顶，总延迟不超过 600ms
+   ------------------------------------------------------------ */
+.fx-in{
+  animation:fx-rise var(--fx-rise) var(--ease) backwards;
+  animation-delay:calc(min(var(--fx-i,0),12) * var(--fx-stagger));
+}
+
+/* ------------------------------------------------------------
+   2 Scroll Reveal —— 右栏分区滚进视口时显现
+   只在 JS 确认「在可视区之外」之后才加 .fx-reveal，默认状态永远可见
+   ------------------------------------------------------------ */
+.fx-reveal{
+  opacity:0;
+  transform:translateY(12px);
+  transition:opacity var(--fx-rise) var(--ease),
+             transform 520ms var(--ease);
+}
+.fx-reveal.fx-shown{opacity:1;transform:none}
+
+/* ------------------------------------------------------------
+   1 Spotlight / 鼠标聚光 —— 光晕跟随鼠标
+   ::before 绝对定位，不进 flex 流；只动 opacity，位置走 CSS 变量
+   ------------------------------------------------------------ */
+.shape,.obj,.seg,.es-card{position:relative}
+.shape::before,.obj::before,.es-card::before{
+  content:'';
+  position:absolute;inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  background:radial-gradient(200px circle at var(--fx-x,50%) var(--fx-y,50%),var(--glow-soft),transparent 70%);
+  opacity:0;
+  transition:opacity 200ms var(--ease);
+}
+.shape.fx-spot-on::before,.obj.fx-spot-on::before,.es-card.fx-spot-on::before{opacity:1}
+
+/* ------------------------------------------------------------
+   全局鼠标光晕 —— 一层很淡的光跟着指针走
+   固定定位、pointer-events:none，只动 transform
+   ------------------------------------------------------------ */
+#fxCursorGlow{
+  position:fixed;left:0;top:0;
+  width:520px;height:520px;margin:-260px 0 0 -260px;
+  border-radius:50%;
+  pointer-events:none;z-index:1;
+  background:radial-gradient(circle,var(--glow-soft) 0%,transparent 62%);
+  opacity:0;
+  transition:opacity 260ms var(--ease);
+  will-change:transform;
+}
+#fxCursorGlow.fx-on{opacity:1}
+#fxCursorGlow.fx-press{
+  background:radial-gradient(circle,var(--glow) 0%,transparent 58%);
+}
+
+/* ------------------------------------------------------------
+   卡片悬停发光 —— 形体库 / 工程特征 / 物体列表 / 空状态卡
+   只在悬停时亮起，描边同色，阴影带一点色（不是霓虹）
+   ------------------------------------------------------------ */
+.shape:hover,.obj:hover{
+  border-color:var(--accent);
+  box-shadow:0 0 0 1px var(--accent),0 4px 16px var(--glow);
+}
+.obj.on{
+  box-shadow:0 0 0 1px var(--sel-line),0 2px 10px var(--glow-soft);
+}
+.es-card{
+  box-shadow:var(--sh-2),0 0 0 1px var(--line),0 8px 32px var(--glow-soft);
+}
+
+/* 主按钮悬停发光 */
+.btn.primary:hover,.install-btn:hover{
+  box-shadow:0 0 0 1px var(--accent-deep),0 4px 18px var(--glow);
+}
+
+/* ------------------------------------------------------------
+   边缘流光 —— 一束光沿边框循环流动
+   只给执行动作按钮和空状态主按钮，氛围感克制在一处
+   ------------------------------------------------------------ */
+.btn.primary,.es-btns .btn.primary{position:relative;overflow:hidden}
+.btn.primary::after,.es-btns .btn.primary::after{
+  content:'';
+  position:absolute;inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.34) 50%,transparent 65%);
+  transform:translateX(-120%);
+  opacity:0;
+}
+.btn.primary:hover::after,.es-btns .btn.primary:hover::after{
+  opacity:1;
+  animation:fx-beam 900ms var(--ease) forwards;
+}
+@keyframes fx-beam{
+  from{transform:translateX(-120%)}
+  to{transform:translateX(120%)}
+}
+
+/* ------------------------------------------------------------
+   6 3D Tilt / 4 Magnetic —— 指针驱动的 transform，由 motion.js 写内联值
+   跟随时不过渡 transform（否则跟手会拖），离开时用弹簧回位
+   ------------------------------------------------------------ */
+.fx-tilt,.fx-mag{
+  transition:
+    transform 480ms var(--fx-spring),
+    border-color var(--fx-t-micro) var(--ease),
+    color var(--fx-t-micro) var(--ease),
+    background-color var(--fx-t-micro) var(--ease),
+    box-shadow var(--fx-t-ui) var(--ease);
+}
+.fx-tilt.fx-live,.fx-mag.fx-live{
+  transition:
+    border-color var(--fx-t-micro) var(--ease),
+    color var(--fx-t-micro) var(--ease),
+    background-color var(--fx-t-micro) var(--ease),
+    box-shadow var(--fx-t-ui) var(--ease);
+}
+
+/* ------------------------------------------------------------
+   减少动态效果：去掉位移、缩放和流光，保留颜色 / 透明度这类说明状态的反馈
+   ------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce){
+  #prefsPopover,#tbPopover,#objContextMenu,#onboard,#tut-card,
+  #shortcuts > div,#dgpOverlay > div,#aiKeyDialog > div,
+  #cpOverlay:not([hidden]) #cpDialog,#boolFloat.on{animation:none}
+
+  .fx-in{animation:none}
+  .fx-reveal{opacity:1;transform:none;transition:none}
+
+  .toast,.toast.on{
+    transform:translateX(-50%);
+    transition:opacity 120ms linear;
+  }
+
+  .shape::before,.obj::before,.es-card::before{transition:none}
+  #fxCursorGlow{display:none}
+  .btn.primary::after,.es-btns .btn.primary::after{display:none}
+  .fx-tilt,.fx-mag{transition:none}
+}

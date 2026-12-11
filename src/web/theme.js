@@ -1,19 +1,16 @@
 /*!
- * theme.js — DrawingStudio 暗色模式（自包含，无依赖）
- * 版本 1.0.0
+ * theme.js — DrawingStudio 主题（自包含，无依赖）
+ * 版本 2.0.0
  *
  * 职责（three.js 侧由 app.js 的 window.__dsApplyTheme 负责）：
- *   1. 注入暗色 CSS（html[data-theme="dark"] 覆盖 token 与组件色）
- *   2. 顶栏 26px 主题按钮：跟随系统 → 浅色 → 深色 三态循环
+ *   1. 注入深色 CSS（html[data-theme="dark"] 覆盖 token 与组件色）
+ *   2. 顶栏 28px 主题按钮：跟随系统 → 浅色 → 深色 三态循环
  *   3. localStorage 记忆；auto 跟随 prefers-color-scheme
  *   4. 切换时调用 window.__dsApplyTheme('light'|'dark')（若存在）
  *   5. 图纸纸面（.viewsWrap / .dbox）保持浅色，只暗外围 UI
  *   6. 首屏防闪白：脚本一执行就设 html 背景 + color-scheme
  *
  * 用法：放在 <head> 末尾（越早越好，避免首帧白闪）
- *   <link rel="stylesheet" ...>（如有）
- *   <script src="theme.js"></script>
- * 放在 </body> 前也能工作，但首帧可能已经按浅色画过一次。
  *
  * 对外接口：window.Theme
  *   Theme.mode       'auto' | 'light' | 'dark'
@@ -25,16 +22,17 @@
 (function (global) {
   'use strict';
 
-  if (global.Theme && global.Theme.version) return;
+  if (global.Theme && global.Theme.version === '2.0.0') return;
 
-  var VERSION = '1.0.0';
+  var VERSION = '2.0.0';
   var KEY = 'ds.theme';
   var MODES = ['auto', 'light', 'dark'];
-  var DARK_BG = '#151917';
-  var LIGHT_BG = '#ECEEEC';
+  var DARK_BG = '#13151A';
+  var LIGHT_BG = '#F2EFE8';
 
   /* ---------------------------------------------------------------
-     1. 暗色 CSS
+     1. 深色 CSS
+     深色下：外壳用石墨灰，强调色换成亮一档的蓝；纸面仍是浅色。
      --------------------------------------------------------------- */
   var CSS = [
     /* 首帧底色 & 原生控件配色 */
@@ -44,120 +42,112 @@
 
     /* token */
     'html[data-theme="dark"]{',
-    '  --bg:#151917;',
-    '  --panel:#1C211E;',
-    '  --line:#2E3631;',
-    '  --line-2:#3A453F;',
-    '  --ink:#E7EBE8;',
-    '  --ink-2:#A9B4AD;',
-    '  --ink-3:#8B978F;',
-    '  --green:#6FBF95;',
-    '  --green-deep:#8ED0AE;',
-    '  --orange:#E2835E;',
-    '  --orange-soft:#3A2620;',
-    '  --chip:#232925;',
+    '  --bg:#13151A;',
+    '  --panel:#1A1D23;',
+    '  --control:#22262E;',
+    '  --raised:#22262E;',
+    '  --chip:#22262E;',
+    '  --line:rgba(233,235,239,.08);',
+    '  --line-2:rgba(233,235,239,.16);',
+    '  --ink:#E9EBEF;',
+    '  --ink-2:#A9AFBB;',
+    '  --ink-3:#8E95A2;',
+    '  --accent:#5B9BE8;',
+    '  --accent-deep:#7DB3F2;',
+    '  --sel-bg:rgba(91,155,232,.16);',
+    '  --sel-line:rgba(91,155,232,.45);',
+    '  --sel-ink:#BFD9F8;',
+    '  --ok:#4CC38A;',
+    '  --warn:#E2835E;',
+    '  --warn-soft:#3A2620;',
     '  --sh-1:0 1px 2px rgba(0,0,0,.35);',
-    '  --sh-2:0 4px 12px rgba(0,0,0,.45);',
-    '  --sh-3:0 12px 32px rgba(0,0,0,.55);',
+    '  --sh-2:0 8px 24px rgba(0,0,0,.45);',
+    '  --sh-3:0 16px 40px rgba(0,0,0,.55);',
+    '  --glow:rgba(91,155,232,.38);',
+    '  --glow-soft:rgba(91,155,232,.16);',
     '}',
 
     /* 基础 */
     'html[data-theme="dark"] body{background:var(--bg);color:var(--ink)}',
-    'html[data-theme="dark"] .logo svg{stroke:#6FBF95}',
-    'html[data-theme="dark"] .tabs{background:#232925}',
-    'html[data-theme="dark"] .tabs button.on{background:#2E3631;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.4)}',
+    'html[data-theme="dark"] .logo svg{stroke:#5B9BE8}',
+    'html[data-theme="dark"] .tabs button.on{background:#2C313B;box-shadow:0 1px 2px rgba(0,0,0,.4)}',
 
     /* 控件 */
-    'html[data-theme="dark"] select,',
-    'html[data-theme="dark"] input[type=number],',
-    'html[data-theme="dark"] input[type=text]{background:#232925;border-color:#3A453F;color:var(--ink)}',
-    'html[data-theme="dark"] ::placeholder{color:#6F7B74}',
-    'html[data-theme="dark"] .btn{background:#232925;border-color:#3A453F;color:var(--ink)}',
-    'html[data-theme="dark"] .btn:hover{border-color:var(--green);color:var(--green)}',
-    'html[data-theme="dark"] .btn:disabled{background:#1C211E;border-color:#2E3631;color:#6F7B74}',
+    'html[data-theme="dark"] .btn:hover{border-color:var(--accent);color:var(--accent)}',
+    'html[data-theme="dark"] .btn:disabled{background:#1A1D23;border-color:var(--line);color:var(--ink-3)}',
     'html[data-theme="dark"] .btn.primary,',
-    'html[data-theme="dark"] .install-btn{background:#6FBF95;border-color:#6FBF95;color:#0E1410}',
+    'html[data-theme="dark"] .install-btn{background:#5B9BE8;border-color:#5B9BE8;color:#0D1117}',
     'html[data-theme="dark"] .btn.primary:hover,',
-    'html[data-theme="dark"] .install-btn:hover{background:#8ED0AE;border-color:#8ED0AE;color:#0E1410}',
-    'html[data-theme="dark"] .btn.primary:active{background:#5FB187}',
+    'html[data-theme="dark"] .install-btn:hover{background:#7DB3F2;border-color:#7DB3F2;color:#0D1117}',
+    'html[data-theme="dark"] .btn.primary:active{background:#4A87D0}',
     'html[data-theme="dark"] button:focus-visible,',
     'html[data-theme="dark"] input:focus-visible,',
     'html[data-theme="dark"] select:focus-visible,',
     'html[data-theme="dark"] .shape:focus-visible,',
-    'html[data-theme="dark"] .obj:focus-visible{outline-color:#6FBF95}',
+    'html[data-theme="dark"] .obj:focus-visible{outline-color:#5B9BE8}',
 
-    /* chips */
-    'html[data-theme="dark"] .chip{background:#232925;border-color:#3A453F;color:var(--ink-2)}',
-    'html[data-theme="dark"] .chip.on{background:rgba(111,191,149,.14);border-color:rgba(111,191,149,.45);color:#BFE6D0}',
-    'html[data-theme="dark"] .chip.warm{color:var(--orange);border-color:#5A3A2C}',
-    'html[data-theme="dark"] .chip.warm.on{background:rgba(226,131,94,.15);border-color:rgba(226,131,94,.45);color:#F0B49B}',
-
-    /* 三维画布外框 */
-    'html[data-theme="dark"] .stage{',
-    '  background:linear-gradient(180deg,#1B201D 0%,#121614 100%);',
-    '  border-color:#2E3631;',
-    '  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 1px 2px rgba(0,0,0,.5)',
-    '}',
-    'html[data-theme="dark"] .vlabel{color:#77837C}',
+    /* 三维画布外框：中性深灰，让零件成为唯一亮点 */
+    'html[data-theme="dark"] .stage{background:#0E1014;border-color:var(--line)}',
+    'html[data-theme="dark"] .vlabel{color:#7C8491}',
 
     /* 状态栏 / 面板 */
-    'html[data-theme="dark"] .statusbar{background:#1C211E;box-shadow:0 1px 2px rgba(0,0,0,.4)}',
-    'html[data-theme="dark"] .right{background:var(--panel);border-left-color:var(--line)}',
-    'html[data-theme="dark"] .sec{border-bottom-color:var(--line)}',
+    'html[data-theme="dark"] .statusbar{background:var(--panel)}',
+    'html[data-theme="dark"] .right{background:var(--panel);border-right-color:var(--line)}',
+    /* 分区卡片：深色下 8% 白的描边太淡，卡片边界看不出来，提到 --line-2 */
+    'html[data-theme="dark"] .sec{border-color:var(--line-2)}',
 
     /* 滑块 */
-    'html[data-theme="dark"] input[type=range]::-webkit-slider-thumb{border-color:#1C211E}',
-    'html[data-theme="dark"] input[type=range]::-moz-range-thumb{border-color:#1C211E}',
+    'html[data-theme="dark"] input[type=range]::-webkit-slider-thumb{border-color:#1A1D23}',
+    'html[data-theme="dark"] input[type=range]::-moz-range-thumb{border-color:#1A1D23}',
 
     /* 对象列表 / 形体库 / 分段控件 */
-    'html[data-theme="dark"] .obj{background:#232925;border-color:var(--line)}',
-    'html[data-theme="dark"] .obj.on{background:rgba(111,191,149,.12);border-color:rgba(111,191,149,.45)}',
-    'html[data-theme="dark"] .shape{background:#232925;border-color:#3A453F}',
-    'html[data-theme="dark"] .shape:hover{background:#28302B;color:var(--green)}',
-    'html[data-theme="dark"] .seg button{background:#232925;color:var(--ink-2)}',
-    'html[data-theme="dark"] .seg button.on{background:#6FBF95;color:#0E1410}',
-    'html[data-theme="dark"] .seg button+button{border-left-color:var(--line)}',
+    'html[data-theme="dark"] .obj{background:var(--control);border-color:var(--line)}',
+    'html[data-theme="dark"] .obj.on{background:var(--sel-bg);border-color:var(--sel-line)}',
+    'html[data-theme="dark"] .shape{background:var(--control);border-color:var(--line-2)}',
+    'html[data-theme="dark"] .shape:hover{background:#283040;color:var(--accent)}',
+    'html[data-theme="dark"] .seg button{background:var(--control)}',
 
     /* 空状态卡 */
-    'html[data-theme="dark"] .es-card{background:rgba(28,33,30,.94);border-color:#3A453F}',
+    'html[data-theme="dark"] .es-card{background:rgba(26,29,35,.94);border-color:var(--line-2)}',
 
     /* 图纸纸面：保持浅色纸（AutoCAD paper space 惯例）。
        在纸面容器内重定义 token，边框/说明文字自动回到浅色方案。 */
     'html[data-theme="dark"] .viewsWrap,',
     'html[data-theme="dark"] .dbox{',
-    '  --line:#E2E6E2;',
-    '  --line-2:#D5DBD6;',
-    '  --ink-2:#4A564E;',
-    '  --ink-3:#6F7B74;',
-    '  border-color:#3A453F;',
+    '  --line:rgba(26,25,23,.10);',
+    '  --line-2:rgba(26,25,23,.18);',
+    '  --ink:#1A1917;',
+    '  --ink-2:#57524A;',
+    '  --ink-3:#6E685C;',
+    '  border-color:#3A3F4A;',
     '}',
-    'html[data-theme="dark"] .viewsWrap{background:#FAFBF8}',
+    'html[data-theme="dark"] .viewsWrap{background:#FAF8F3}',
     'html[data-theme="dark"] .dbox{background:#FFFFFF}',
-    'html[data-theme="dark"] .dbox .clr{background:#FFFFFF;color:#6F7B74}',
-    'html[data-theme="dark"] .dbox .clr:hover{color:#C25A38}',
+    'html[data-theme="dark"] .dbox .clr{background:#FFFFFF;color:#6E685C}',
+    'html[data-theme="dark"] .dbox .clr:hover{color:#B4472A}',
     /* 图纸预览/就地编辑仍是纸面 */
-    'html[data-theme="dark"] #sheetHost{background:#DFE3DF}',
-    'html[data-theme="dark"] #tbInline{background:#FFFFFF;color:#1E2621}',
+    'html[data-theme="dark"] #sheetHost{background:#0E1014}',
+    'html[data-theme="dark"] #tbInline{background:#FFFFFF;color:#1A1917}',
 
     /* 由视图建形右侧的三维预览（不是纸面） */
-    'html[data-theme="dark"] .prevWrap{background:#191E1B;border-color:#2E3631}',
+    'html[data-theme="dark"] .prevWrap{background:#0E1014;border-color:var(--line)}',
 
     /* 内联样式的浮层与代码块 */
-    'html[data-theme="dark"] #boot{background:rgba(21,25,23,.92) !important}',
-    'html[data-theme="dark"] #boot > div{color:#A9B4AD !important}',
-    'html[data-theme="dark"] #boot > div > div{color:#E7EBE8 !important}',
-    'html[data-theme="dark"] #onboard{background:#1C211E !important;border-color:#2E3631 !important;box-shadow:0 8px 24px rgba(0,0,0,.55) !important}',
-    'html[data-theme="dark"] #shortcuts > div{background:#1C211E !important}',
-    'html[data-theme="dark"] #dgpOverlay > div{background:#1C211E !important}',
-    'html[data-theme="dark"] #nsPanel{background:#1C211E !important;border-color:#2E3631 !important}',
+    'html[data-theme="dark"] #boot{background:rgba(19,21,26,.92) !important}',
+    'html[data-theme="dark"] #boot > div{color:#A9AFBB !important}',
+    'html[data-theme="dark"] #boot > div > div{color:#E9EBEF !important}',
+    'html[data-theme="dark"] #onboard{background:#1A1D23 !important;border-color:var(--line-2) !important;box-shadow:var(--sh-3) !important}',
+    'html[data-theme="dark"] #shortcuts > div{background:#1A1D23 !important;border-color:var(--line-2) !important}',
+    'html[data-theme="dark"] #dgpOverlay > div{background:#1A1D23 !important;border-color:var(--line-2) !important}',
+    'html[data-theme="dark"] #nsPanel{background:#1A1D23 !important;border-color:var(--line-2) !important}',
+    'html[data-theme="dark"] #aiPanel{background:#1A1D23 !important;border-color:var(--line-2) !important}',
     'html[data-theme="dark"] pre#repairReport,',
     'html[data-theme="dark"] pre#featureIO,',
     'html[data-theme="dark"] pre#dpPreview,',
-    'html[data-theme="dark"] pre#dgpStatus{background:#232925 !important;border-color:#2E3631 !important;color:#A9B4AD !important}',
-    'html[data-theme="dark"] #sketchHint{color:#A9B4AD !important}',
+    'html[data-theme="dark"] pre#dgpStatus{background:#22262E !important;border-color:var(--line) !important;color:#A9AFBB !important}',
 
     /* 提示条 */
-    'html[data-theme="dark"] .toast{background:rgba(8,11,9,.94);color:#E7EBE8}'
+    'html[data-theme="dark"] .toast{background:rgba(8,10,14,.94);color:#E9EBEF}'
   ].join('\n');
 
   /* ---------------------------------------------------------------
@@ -184,7 +174,8 @@
   }
 
   function injectCss() {
-    if (document.getElementById('ds-theme-css')) return;
+    var old = document.getElementById('ds-theme-css');
+    if (old) { old.textContent = CSS; return; }
     var st = document.createElement('style');
     st.id = 'ds-theme-css';
     st.textContent = CSS;
@@ -219,7 +210,7 @@
 
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      if (!meta.getAttribute('data-light')) meta.setAttribute('data-light', meta.getAttribute('content') || '#2C6448');
+      if (!meta.getAttribute('data-light')) meta.setAttribute('data-light', meta.getAttribute('content') || '#1D4F91');
       meta.setAttribute('content', resolved === 'dark' ? DARK_BG : meta.getAttribute('data-light'));
     }
 
@@ -333,6 +324,6 @@
   if (mq) {
     var onSysChange = function () { if (state.mode === 'auto') apply('auto'); };
     if (mq.addEventListener) mq.addEventListener('change', onSysChange);
-    else if (mq.addListener) mq.addListener(onSysChange);
+    else if (mq.addListener) onSysChange = mq.addListener(onSysChange);
   }
 })(typeof window !== 'undefined' ? window : this);

@@ -23,464 +23,525 @@
 
 <style>
   :root{
-    --bg:#ECEEEC;
-    --panel:#F8F9F7;
-    --line:#DDE2DD;
-    --line-2:#C6CEC8;
-    --ink:#1E2621;
-    --ink-2:#55625A;
-    --ink-3:#69756D;
-    --green:#2C6448;
-    --green-deep:#234F39;
-    --orange:#C25A38;
-    --orange-soft:#FAEDE7;
-    --chip:#F1F3F1;
-    --sh-1:0 1px 2px rgba(20,30,24,.06);
-    --sh-2:0 4px 12px rgba(20,30,24,.10);
-    --sh-3:0 12px 32px rgba(20,30,24,.18);
+    /* ---- 表面：暖白纸面 + 中性灰外壳 ---- */
+    --bg:#F2EFE8;
+    --panel:#FAF8F3;
+    --control:#FFFFFF;
+    --raised:#EDEAE2;
+    --chip:#EDEAE2;
+    /* 描边一律是正文色的低透明度，不另起色相 */
+    --line:rgba(26,25,23,.08);
+    --line-2:rgba(26,25,23,.16);
+    /* ---- 文字：三级 ---- */
+    --ink:#1A1917;
+    --ink-2:#57524A;
+    --ink-3:#6E685C;
+    /* ---- 强调色：蓝图蓝，只给执行动作 / 选中 / 标注 ---- */
+    --accent:#1D4F91;
+    --accent-deep:#163E73;
+    --sel-bg:#E4ECF8;
+    --sel-line:#A9C1E3;
+    --sel-ink:#163E73;
+    /* ---- 语义色：只在表达含义时出现 ---- */
+    --ok:#2E7D5B;
+    --warn:#B4472A;
+    --warn-soft:#FBEDE7;
+    /* ---- 阴影：中性、软、小 ---- */
+    --sh-1:0 1px 2px rgba(20,18,14,.05);
+    --sh-2:0 8px 24px rgba(20,18,14,.06);
+    --sh-3:0 16px 40px rgba(20,18,14,.12);
+    /* ---- 图纸墨线：纸面在两套主题下都是浅色，所以不随主题变 ---- */
+    --draw-ink:#1A1917;
+    --draw-hidden:#8A857A;
+    --draw-center:#7A7568;
+    --draw-dim:#1D4F91;
+    --draw-hole:#1D4F91;
+    --draw-active:#B4472A;
+    --draw-guide:#6E685C;
+    --draw-empty:#8A857A;
+    /* ---- 发光 ---- */
+    --glow:rgba(29,79,145,.30);
+    --glow-soft:rgba(29,79,145,.13);
+    /* ---- 字号四档 ---- */
+    --fs-aux:11px;
+    --fs-ctrl:12px;
+    --fs-body:13px;
+    --fs-title:16px;
+    /* ---- 圆角四档 ---- */
+    --r-ctrl:8px;
+    --r-row:10px;
+    --r-box:12px;
+    --r-pop:14px;
+    /* ---- 间距：4 的倍数 ---- */
+    --sp-1:4px;
+    --sp-2:8px;
+    --sp-3:12px;
+    --sp-4:16px;
+    --sp-6:24px;
+    /* ---- 动效：一条曲线，三档时长 ---- */
+    --ease:cubic-bezier(.22,1,.36,1);
+    --t-micro:140ms;
+    --t-ui:200ms;
+    --t-pop:320ms;
+    --font:"Noto Sans SC","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+    --mono:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{
-    font-family:"Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;
-    background:var(--bg);color:var(--ink);font-size:13px;line-height:1.5;
+    font-family:var(--font);
+    background:var(--bg);color:var(--ink);font-size:var(--fs-body);line-height:1.6;
     height:100vh;overflow:hidden;
+    -webkit-font-smoothing:antialiased;
   }
   .app{display:flex;height:100vh}
 
   /* ---------- 左：画布列 ---------- */
   .left{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
   .topbar{
-    display:flex;align-items:center;gap:14px;padding:13px 18px 0;flex:0 0 auto;
+    display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-3) var(--sp-4) 0;flex:0 0 auto;
   }
-  .logo{display:flex;align-items:center;gap:9px}
-  .logo svg{display:block}
-  .logo b{font-size:16px;font-weight:700;letter-spacing:0}
-  .logo span{display:block;font-size:10px;color:var(--ink-3);letter-spacing:0;margin-top:2px}
-  .tabs{display:flex;gap:2px;background:#E7EAE7;padding:3px;border-radius:8px}
+  .logo{display:flex;align-items:center;gap:var(--sp-2)}
+  .logo svg{display:block;flex:0 0 auto}
+  .logo b{font-size:var(--fs-title);font-weight:700;letter-spacing:0;line-height:1.2}
+  .logo span{display:block;font-size:var(--fs-aux);color:var(--ink-3);letter-spacing:0;margin-top:var(--sp-1);line-height:1.4}
+  .tabs{display:flex;gap:var(--sp-1);background:var(--raised);padding:var(--sp-1);border-radius:var(--r-box)}
   .tabs button{
-    border:0;background:none;font:inherit;font-size:13px;color:var(--ink-2);
-    height:28px;line-height:26px;padding:0 14px;border-radius:6px;cursor:pointer;transition:.15s;
+    border:0;background:none;font:inherit;font-size:var(--fs-body);color:var(--ink-2);
+    height:32px;line-height:30px;padding:0 var(--sp-4);border-radius:var(--r-ctrl);cursor:pointer;
+    transition:background-color var(--t-micro) var(--ease),color var(--t-micro) var(--ease);
   }
-  .tabs button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:var(--sh-1)}
+  .tabs button.on{background:var(--control);color:var(--ink);font-weight:500;box-shadow:var(--sh-1)}
 
-  .actions{display:flex;align-items:center;gap:7px;padding:12px 18px 0;flex:0 0 auto;flex-wrap:wrap}
+  .actions{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-3) var(--sp-4) 0;flex:0 0 auto;flex-wrap:wrap}
   select,input[type=number],input[type=text]{
-    font:inherit;font-size:12px;color:var(--ink);background:#fff;
-    border:1px solid var(--line-2);border-radius:4px;height:26px;line-height:24px;
-    padding:0 8px;outline:none;
+    font:inherit;font-size:var(--fs-ctrl);color:var(--ink);background:var(--control);
+    border:1px solid var(--line-2);border-radius:var(--r-ctrl);height:28px;line-height:26px;
+    padding:0 var(--sp-2);outline:none;
+    transition:border-color var(--t-micro) var(--ease);
   }
-  select:focus,input:focus{border-color:var(--green)}
+  select:focus,input:focus{border-color:var(--accent)}
   .btn{
-    font:inherit;font-size:12px;color:var(--ink);background:#fff;
-    border:1px solid var(--line-2);border-radius:6px;height:26px;line-height:24px;
-    padding:0 10px;cursor:pointer;transition:.14s;white-space:nowrap;
+    font:inherit;font-size:var(--fs-ctrl);color:var(--ink);background:var(--control);
+    border:1px solid var(--line-2);border-radius:var(--r-ctrl);height:28px;line-height:26px;
+    padding:0 var(--sp-3);cursor:pointer;white-space:nowrap;
+    transition:border-color var(--t-micro) var(--ease),color var(--t-micro) var(--ease),
+               background-color var(--t-micro) var(--ease),box-shadow var(--t-ui) var(--ease),
+               transform var(--t-micro) var(--ease);
   }
-  .btn:hover{border-color:var(--green);color:var(--green)}
-  .btn:active,.chip:active,.seg button:active,.shape:active,.tabs button:active{transform:translateY(.5px)}
-  button:focus-visible,input:focus-visible,select:focus-visible,.shape:focus-visible,.obj:focus-visible{outline:2px solid #4a8061;outline-offset:2px}
-  .btn.primary:active{background:var(--green-deep)}
-  @media (prefers-reduced-motion: reduce){.btn,.chip,.seg button,.shape,.tabs button{transition:none}}
-  .btn.icon{width:26px;height:26px;padding:0;font-size:14px;line-height:24px}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn:active,.chip:active,.seg button:active,.shape:active,.tabs button:active{transform:scale(.98)}
+  button:focus-visible,input:focus-visible,select:focus-visible,.shape:focus-visible,.obj:focus-visible{
+    outline:2px solid var(--accent);outline-offset:2px;
+  }
+  .btn.primary:active{background:var(--accent-deep)}
+  .btn.icon{width:28px;height:28px;padding:0;font-size:var(--fs-title);line-height:26px}
   .btn:disabled{opacity:.45;cursor:default;border-color:var(--line);color:var(--ink-3)}
-  .btn.primary{background:var(--green);border-color:var(--green);color:#fff}
-  /* 安装按钮：跟主色一致的描边样式，装在标题栏右侧 */
+  /* 执行动作：实心强调色 */
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:500}
+  .btn.primary:hover{background:var(--accent-deep);border-color:var(--accent-deep);color:#fff}
   .install-btn{
-    background:var(--green);border-color:var(--green);color:#fff;
-    font-weight:600;letter-spacing:0;
+    background:var(--accent);border-color:var(--accent);color:#fff;font-weight:500;
   }
-  .install-btn:hover{background:var(--green-deep);border-color:var(--green-deep);color:#fff}
-  .btn.primary:hover{background:var(--green-deep);color:#fff}
+  .install-btn:hover{background:var(--accent-deep);border-color:var(--accent-deep);color:#fff}
   .btn.wide{flex:1}
   .spacer{flex:1}
 
-  .hint{
-    padding:9px 18px 8px;font-size:11px;color:var(--ink-3);flex:0 0 auto;
-    letter-spacing:0;
+  /* 说明文字：统一收进底部状态栏，不压在画布上方 */
+  .hint{font-size:var(--fs-aux);color:var(--ink-3);letter-spacing:0;line-height:1.5}
+  .statusbar .hint{
+    flex:1 1 auto;min-width:0;padding:0;margin:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
-  .chips{display:flex;gap:6px;padding:0 18px 10px;flex-wrap:wrap;flex:0 0 auto}
+  #sketchHint{display:none}
+  .chips{display:flex;gap:var(--sp-2);padding:0 var(--sp-4) var(--sp-3);flex-wrap:wrap;flex:0 0 auto}
   .chip{
-    font:inherit;font-size:12px;color:var(--ink-2);background:#fff;
-    border:1px solid var(--line-2);border-radius:6px;height:24px;line-height:22px;
-    padding:0 10px;cursor:pointer;transition:.14s;
+    font:inherit;font-size:var(--fs-ctrl);color:var(--ink-2);background:var(--control);
+    border:1px solid var(--line-2);border-radius:var(--r-ctrl);height:28px;line-height:26px;
+    padding:0 var(--sp-3);cursor:pointer;
+    transition:border-color var(--t-micro) var(--ease),color var(--t-micro) var(--ease),
+               background-color var(--t-micro) var(--ease),box-shadow var(--t-ui) var(--ease),
+               transform var(--t-micro) var(--ease);
   }
-  .chip:hover{border-color:var(--green);color:var(--green)}
-  .chip.on{background:#e9f1ec;border-color:#a9c6b4;color:var(--green-deep);font-weight:600}
-  .chip.warm{color:var(--orange);border-color:#e6c7b8}
-  .chip.warm.on{background:var(--orange-soft);border-color:#e0b7a3;color:#a8492a}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+  .chip.on{background:var(--sel-bg);border-color:var(--sel-line);color:var(--sel-ink);font-weight:500}
+  .chip.warm{color:var(--warn);border-color:rgba(180,71,42,.32)}
+  .chip.warm.on{background:var(--warn-soft);border-color:rgba(180,71,42,.45);color:var(--warn)}
 
-  .stage{flex:1;position:relative;margin:0 18px 14px;border-radius:8px;overflow:hidden;background:linear-gradient(180deg,#E4E8E6 0%,#D8DDDB 100%);border:1px solid #D3D9D5;box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(20,30,24,.05)}
-  canvas{display:block;width:100%;height:100%}
-  .axiswidget{position:absolute;left:10px;bottom:34px;pointer-events:none;opacity:.9;overflow:visible}
-  .vlabel{position:absolute;font-size:11px;color:var(--ink-3);pointer-events:none}
-  .statusbar{
-    flex:0 0 auto;margin:0 18px 12px;padding:0 12px;height:32px;background:#fff;
-    border:0;border-radius:8px;box-shadow:var(--sh-1);display:flex;align-items:center;
-    gap:10px;font-size:12px;color:var(--ink-2);
-    font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;
+  .stage{
+    flex:1;position:relative;margin:0 var(--sp-4) var(--sp-3);border-radius:var(--r-box);overflow:hidden;
+    background:#E8E5DE;border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.6);
   }
-  .dot{width:6px;height:6px;border-radius:50%;background:var(--green);flex:0 0 auto}
-  .statusbar .right{margin-left:auto;font-size:11.5px;color:var(--ink-3);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+  canvas{display:block;width:100%;height:100%}
+  .axiswidget{position:absolute;left:var(--sp-3);bottom:var(--sp-6);pointer-events:none;opacity:.9;overflow:visible}
+  .vlabel{position:absolute;font-size:var(--fs-aux);color:var(--ink-3);pointer-events:none}
+  .statusbar{
+    flex:0 0 auto;margin:0 var(--sp-4) var(--sp-2);padding:0 var(--sp-3);height:32px;background:var(--control);
+    border:1px solid var(--line);border-radius:var(--r-box);display:flex;align-items:center;
+    gap:var(--sp-3);font-size:var(--fs-ctrl);color:var(--ink-2);
+    font-variant-numeric:tabular-nums;
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+  .statusbar .sb-dims{margin-left:auto;font-size:var(--fs-aux);color:var(--ink-3);font-variant-numeric:tabular-nums;font-family:var(--mono)}
 
   /* ---------- 右：面板 ---------- */
   .right{
-    width:308px;flex:0 0 308px;background:var(--panel);border-left:1px solid var(--line);
+    width:308px;flex:0 0 308px;background:var(--panel);border-right:1px solid var(--line);
     display:flex;flex-direction:column;overflow:hidden;
   }
-  /* 可滚动区：只有属性分区在这里滚，形体库固定在底部始终可见 */
-  .rightScroll{
-    flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
-  }
+  .rightScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:var(--sp-1)}
   .rightScroll::-webkit-scrollbar{width:8px}
-  .rightScroll::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:4px}
-  /* 形体库随右侧面板一起滚动，不再单独固定 */
-  .sec{border-bottom:1px solid var(--line);padding:13px 15px}
+  .rightScroll::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:var(--r-ctrl)}
+  .rightScroll::-webkit-scrollbar-track{background:transparent}
+  /* ---------- 面板分区：一张张描边卡片 ----------
+     原来是一列用 1px 下划线切开的表格式清单，八块标题挤在一起分不出边界。
+     现在每块是一张圆角卡片，靠 间距 + 描边 + 圆角 分界；底色仍取 --panel，
+     跟面板同色 —— 卡片里的 .btn / .shape / 输入框都是 --control 的白底，
+     卡片若是白的就跟里面的控件抢层次了。
+
+     间距只走一条梯子：
+       卡片外侧留白 12（左右一致）· 卡片之间 16（组间）
+       卡片内边距 12 · 块与块 12 · 同一行的控件之间 8（组内）
+     组间 16 > 组内 12 > 行内 8，一眼能看出哪几行属于同一块。 */
+  .sec{
+    margin:0 var(--sp-3) var(--sp-4);
+    padding:0 var(--sp-3) var(--sp-3);
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--r-box);
+    overflow:hidden;
+    transition:border-color var(--t-micro) var(--ease),box-shadow var(--t-micro) var(--ease);
+  }
+  .sec:hover{border-color:var(--line-2)}
+  /* 展开的那张抬起来一点，一眼看出哪块是打开着的 */
+  .sec:not(.collapsed){box-shadow:var(--sh-1)}
+  /* 在卡片里编辑时描边转强调色、带一圈很淡的光，跟全站的发光语言同一套 */
+  .sec:focus-within{border-color:var(--sel-line);box-shadow:0 0 0 3px var(--glow-soft)}
+  /* 标题行：整行可点，最小高度 40px（内容居中），够手指也够鼠标 */
   .sec h4{
-    font-size:12px;font-weight:600;color:var(--ink-2);letter-spacing:0;
-    display:flex;align-items:center;gap:7px;margin-bottom:9px;
+    font-size:var(--fs-body);font-weight:500;line-height:1.4;color:var(--ink-2);letter-spacing:0;
+    display:flex;align-items:center;gap:var(--sp-2);
+    min-height:40px;
+    margin:0 calc(var(--sp-3) * -1) var(--sp-3);
+    padding:10px var(--sp-3);
+    border-radius:var(--r-box) var(--r-box) 0 0;
+    cursor:pointer;user-select:none;
+    transition:color var(--t-micro) var(--ease),background-color var(--t-micro) var(--ease);
   }
-  .sec h4 .n{
-    display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;
-    background:#e6ece5;color:var(--ink-2);font-size:10px;
+  .sec h4:hover{color:var(--ink);background:var(--sel-bg)}
+  .sec h4 .n{display:none}
+  /* 分区图标：八块功能各一个线性图标（icons.js 的 SEC_ICONS）。
+     比标题字（13px）小一号用 12px；24 的 viewBox 缩到 12 后 1.5 的描边只剩 0.75px，
+     会发灰，所以这里把描边补偿到 1.8。 */
+  .sec h4 .secIco{
+    display:inline-flex;width:12px;height:12px;flex:0 0 auto;color:var(--ink-2);
+    transition:color var(--t-micro) var(--ease);
   }
-  .row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
-  .row label{width:52px;font-size:11.5px;color:var(--ink-2);flex:0 0 auto}
+  .sec h4 .secIco svg{width:12px;height:12px;display:block;stroke-width:1.8}
+  /* 展开时标题行自成一条色带（--raised + 下缘 1px 分隔），
+     跟下面的功能内容明确分层：上面读「这块是什么」，下面才是操作区。 */
+  .sec:not(.collapsed) h4{
+    background:var(--raised);color:var(--ink);
+    border-bottom:1px solid var(--line);
+  }
+  .sec:not(.collapsed) h4 .secIco{color:var(--accent)}
+  /* 卡片里最后一项不留外边距，否则卡片下内边距会变成 12 + 8 */
+  .sec > *:last-child{margin-bottom:0}
+  /* 面板里的 <strong> 会拿到浏览器默认的 700，跟「700 只留给三处标题」冲突，压到 500 */
+  #rightPanel strong{font-weight:500}
+  /* 折叠箭头：画出来的图标，和 icons.js 同一套描边 */
+  .sec h4::after{
+    content:'';margin-left:auto;width:8px;height:8px;flex:0 0 auto;
+    background:var(--ink-3);
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1.6 2.8 4 5.2l2.4-2.4' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1.6 2.8 4 5.2l2.4-2.4' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+    transition:transform var(--t-micro) var(--ease),background-color var(--t-micro) var(--ease);
+  }
+  .sec h4:hover::after{background:var(--accent)}
+  .sec.collapsed h4::after{transform:rotate(-90deg)}
+  .sec.collapsed > *:not(h4){display:none !important}
+  .sec.collapsed{padding-bottom:0}
+  .sec.collapsed h4{margin-bottom:0;border-radius:var(--r-box)}
+
+  .row{display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-2)}
+  .row label{width:56px;font-size:var(--fs-aux);color:var(--ink-2);flex:0 0 auto;white-space:nowrap}
   .row input[type=number]{width:0;flex:1;text-align:right;font-variant-numeric:tabular-nums}
   #secFeature .ftDim{opacity:.35}
-  /* 数字框在 308px 面板里只有十几像素可用：去掉原生步进箭头，留出数字宽度 */
-  input[type=number]{padding:0 4px;appearance:textfield;-moz-appearance:textfield}
+  input[type=number]{padding:0 var(--sp-1);appearance:textfield;-moz-appearance:textfield}
   input[type=number]::-webkit-inner-spin-button,
   input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-  input[type=number],pre,.note{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
-  /* 剖切位置滑块 */
+  input[type=number],pre,.note{font-variant-numeric:tabular-nums}
   input[type=range]{
     -webkit-appearance:none;appearance:none;height:4px;border-radius:2px;
-    background:var(--line);outline:none;cursor:pointer;
+    background:var(--line-2);outline:none;cursor:pointer;
   }
   input[type=range]::-webkit-slider-thumb{
-    -webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;
-    background:var(--green);border:2px solid #fff;box-shadow:0 1px 3px rgba(20,30,24,.3);cursor:pointer;
+    -webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;
+    background:var(--accent);border:2px solid var(--control);box-shadow:var(--sh-1);cursor:pointer;
+    transition:transform var(--t-micro) var(--ease);
   }
+  input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.12)}
   input[type=range]::-moz-range-thumb{
-    width:14px;height:14px;border-radius:50%;background:var(--green);
-    border:2px solid #fff;cursor:pointer;
+    width:16px;height:16px;border-radius:50%;background:var(--accent);
+    border:2px solid var(--control);cursor:pointer;
   }
-  .row .u{font-size:11px;color:var(--ink-3);width:auto;min-width:18px;white-space:nowrap;flex:0 0 auto}
+  .row .u{font-size:var(--fs-aux);color:var(--ink-3);width:auto;min-width:20px;white-space:nowrap;flex:0 0 auto}
 
-  .objlist{display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto}
+  .objlist{display:flex;flex-direction:column;gap:var(--sp-2);max-height:220px;overflow-y:auto}
   .obj{
-    border:1px solid var(--line);border-radius:6px;padding:7px 9px;background:#fff;
-    cursor:pointer;display:flex;gap:8px;align-items:flex-start;transition:.14s;
+    border:1px solid var(--line);border-radius:var(--r-row);padding:var(--sp-2) var(--sp-3);background:var(--control);
+    cursor:pointer;display:flex;gap:var(--sp-2);align-items:flex-start;
+    transition:border-color var(--t-micro) var(--ease),background-color var(--t-micro) var(--ease),
+               box-shadow var(--t-ui) var(--ease);
   }
   .obj:hover{border-color:var(--line-2)}
-  .obj.on{border-color:#8fb69e;background:#f0f7f2}
-  .obj .idx{font-size:10px;color:var(--ink-3);padding-top:2px;font-variant-numeric:tabular-nums}
+  .obj.on{border-color:var(--sel-line);background:var(--sel-bg)}
+  .obj .idx{font-size:var(--fs-aux);color:var(--ink-3);padding-top:2px;font-variant-numeric:tabular-nums;font-family:var(--mono)}
   .obj .meta{flex:1;min-width:0}
-  .obj .nm{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .obj .sub{font-size:11px;color:var(--ink-3)}
-  .obj .eye{font-size:13px;color:var(--ink-3);line-height:1;padding:1px 2px;cursor:pointer}
-  .obj .eye:hover{color:var(--green)}
+  .obj .nm{font-size:var(--fs-ctrl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .obj .sub{font-size:var(--fs-aux);color:var(--ink-3)}
+  .obj .eye{font-size:var(--fs-body);color:var(--ink-3);line-height:1;padding:var(--sp-1);cursor:pointer;display:flex}
+  .obj .eye:hover{color:var(--accent)}
+  .obj .eye svg{width:16px;height:16px}
   .obj.hidden .nm,.obj.hidden .sub{opacity:.45}
   .obj.hidden .idx{opacity:.35}
 
-  .shapes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .shapes{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2)}
   .shape{
-    display:flex;align-items:center;gap:7px;border:1px solid var(--line-2);background:#fff;
-    border-radius:6px;min-height:32px;padding:6px 9px;cursor:pointer;font-size:12px;transition:.14s;
+    display:flex;align-items:center;gap:var(--sp-2);border:1px solid var(--line-2);background:var(--control);
+    border-radius:var(--r-row);min-height:36px;padding:var(--sp-2) var(--sp-3);cursor:pointer;
+    font-size:var(--fs-ctrl);color:var(--ink);
+    transition:border-color var(--t-micro) var(--ease),color var(--t-micro) var(--ease),
+               background-color var(--t-micro) var(--ease),box-shadow var(--t-ui) var(--ease),
+               transform var(--t-micro) var(--ease);
   }
-  .shape:hover{border-color:var(--green);background:#f6faf7;color:var(--green)}
-  .shape svg{flex:0 0 auto;opacity:.7}
+  .shape:hover{border-color:var(--accent);background:var(--sel-bg);color:var(--accent)}
+  .shape svg{flex:0 0 auto;opacity:.8}
 
-  .seg{display:flex;border:1px solid var(--line-2);border-radius:6px;overflow:hidden;margin-bottom:9px}
+  .seg{display:flex;border:1px solid var(--line-2);border-radius:var(--r-ctrl);overflow:hidden;margin-bottom:var(--sp-3)}
   .seg button{
-    flex:1;border:0;background:#fff;font:inherit;font-size:12px;color:var(--ink-2);
-    height:24px;line-height:22px;padding:0;cursor:pointer;transition:.14s;
+    flex:1;border:0;background:var(--control);font:inherit;font-size:var(--fs-ctrl);color:var(--ink-2);
+    height:28px;line-height:26px;padding:0;cursor:pointer;
+    transition:background-color var(--t-micro) var(--ease),color var(--t-micro) var(--ease);
   }
   .seg button+button{border-left:1px solid var(--line)}
-  .seg button.on{background:var(--green);color:#fff;font-weight:600}
+  /* 选中状态用浅蓝，不用实心强调色（那是执行动作） */
+  .seg button.on{background:var(--sel-bg);color:var(--sel-ink);font-weight:500}
   .seg.disabled{opacity:.45;pointer-events:none}
 
-  .check{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-2);cursor:pointer;margin:8px 0}
-  .check input{accent-color:var(--green);width:14px;height:14px}
+  .check{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-ctrl);color:var(--ink-2);cursor:pointer;margin:var(--sp-2) 0}
+  .check input{accent-color:var(--accent);width:16px;height:16px}
 
-  .empty{font-size:12px;color:var(--ink-3);padding:8px 0}
+  .empty{font-size:var(--fs-ctrl);color:var(--ink-3);padding:var(--sp-2) 0}
 
   /* ---------- 三视图 ---------- */
-  .viewsWrap{flex:1;position:relative;margin:0 18px 14px;border-radius:8px;overflow:hidden;background:#fafbf8;border:1px solid var(--line)}
+  .viewsWrap{flex:1;position:relative;margin:0 var(--sp-4) var(--sp-3);border-radius:var(--r-box);overflow:hidden;background:#FAF8F3;border:1px solid var(--line)}
   .vgrid{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
   .vcell{position:relative;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
   .vcell:nth-child(2n){border-right:0}
   .vcell:nth-child(n+3){border-bottom:0}
   .vcell svg{position:absolute;inset:0;width:100%;height:100%}
   #previewCell canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
-  .vcap{position:absolute;top:8px;left:10px;font-size:11px;color:var(--ink-3);letter-spacing:0}
+  /* z-index：轴测格的 canvas 是后插入的绝对定位元素，会把格标题盖掉 */
+  .vcap{position:absolute;z-index:1;top:var(--sp-2);left:var(--sp-3);font-size:var(--fs-aux);color:var(--ink-3);letter-spacing:0}
   .toast{
     position:fixed;left:50%;bottom:44px;transform:translateX(-50%);
-    background:rgba(20,30,24,.92);color:#fff;font-size:12px;padding:7px 16px;border-radius:6px;
+    background:rgba(20,18,14,.92);color:#fff;font-size:var(--fs-ctrl);padding:var(--sp-2) var(--sp-4);border-radius:var(--r-ctrl);
     box-shadow:var(--sh-2);z-index:130;
-    opacity:0;transition:.25s;pointer-events:none;
+    opacity:0;pointer-events:none;
     max-width:min(560px,calc(100vw - 36px));white-space:normal;line-height:1.5;text-align:center;
   }
   .toast.on{opacity:1}
 
   /* ---------- 由视图建形 ---------- */
-  .fromWrap{flex:1;display:flex;gap:12px;margin:0 18px 14px;min-height:0;position:relative}
-  .drawcol{flex:0 0 300px;display:flex;flex-direction:column;gap:8px}
-  .dbox{flex:1;position:relative;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:crosshair}
+  .fromWrap{flex:1;display:flex;gap:var(--sp-3);margin:0 var(--sp-4) var(--sp-3);min-height:0;position:relative}
+  .drawcol{flex:0 0 300px;display:flex;flex-direction:column;gap:var(--sp-2)}
+  .dbox{flex:1;position:relative;background:var(--control);border:1px solid var(--line);border-radius:var(--r-box);overflow:hidden;cursor:crosshair}
   .dbox svg{position:absolute;inset:0;width:100%;height:100%}
-  #dxfConfirmBar{position:absolute;top:8px;left:8px;right:8px;z-index:6;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;box-shadow:var(--sh-2);font-size:12px;line-height:1.55;color:var(--ink-2)}
-  .dp-steps{display:flex;gap:4px;margin:0 0 8px}
-  .dp-steps button{flex:1;font-size:10.5px;padding:4px 2px;border:1px solid var(--line-2);background:#f4f6f2;border-radius:5px;color:var(--ink-2);cursor:pointer}
-  .dp-steps button.on{background:#2f6a4f;color:#fff;border-color:#2f6a4f}
-  .dp-fold{border:1px solid var(--line-2);border-radius:6px;margin-bottom:6px;background:#fbfcfa}
-  .dp-fold > .dp-hd{width:100%;text-align:left;background:transparent;border:0;padding:5px 8px;font-size:11.5px;color:var(--ink);cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+  #dxfConfirmBar{position:absolute;top:var(--sp-2);left:var(--sp-2);right:var(--sp-2);z-index:6;background:var(--control);border:1px solid var(--line);border-radius:var(--r-box);padding:var(--sp-2) var(--sp-3);box-shadow:var(--sh-2);font-size:var(--fs-ctrl);line-height:1.6;color:var(--ink-2)}
+  .dp-steps{display:flex;gap:var(--sp-1);margin:0 0 var(--sp-2)}
+  .dp-steps button{flex:1;font-size:var(--fs-aux);padding:var(--sp-1) 2px;border:1px solid var(--line-2);background:var(--raised);border-radius:var(--r-ctrl);color:var(--ink-2);cursor:pointer;height:28px}
+  .dp-steps button.on{background:var(--sel-bg);color:var(--sel-ink);border-color:var(--sel-line);font-weight:500}
+  .dp-fold{border:1px solid var(--line-2);border-radius:var(--r-row);margin-bottom:var(--sp-2);background:var(--panel)}
+  .dp-fold > .dp-hd{width:100%;text-align:left;background:transparent;border:0;padding:var(--sp-2);font-size:var(--fs-ctrl);color:var(--ink);cursor:pointer;display:flex;justify-content:space-between;gap:var(--sp-2)}
   .dp-fold.collapsed > .dp-body{display:none}
-  .dp-fold .dp-body{padding:2px 8px 6px}
-  .dp-note{font-size:10px;color:var(--ink-3);margin:0 0 4px;line-height:1.45}
-  .dbox .cap{position:absolute;top:6px;left:9px;font-size:11px;color:var(--ink-3)}
-  .dbox .clr{position:absolute;top:4px;right:6px;font-size:11px;color:var(--ink-3);cursor:pointer;padding:2px 5px;border-radius:4px;background:#fff}
-  .dbox .clr:hover{color:var(--orange)}
-  .prevWrap{flex:1;position:relative;background:#f4f6f2;border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:0}
+  .dp-fold .dp-body{padding:0 var(--sp-2) var(--sp-2)}
+  .dp-note{font-size:var(--fs-aux);color:var(--ink-3);margin:0 0 var(--sp-1);line-height:1.5}
+  .dbox .cap{position:absolute;top:var(--sp-2);left:var(--sp-3);font-size:var(--fs-aux);color:var(--ink-3)}
+  .dbox .clr{position:absolute;top:var(--sp-1);right:var(--sp-2);font-size:var(--fs-aux);color:var(--ink-3);cursor:pointer;padding:var(--sp-1) var(--sp-2);border-radius:var(--r-ctrl);background:var(--control)}
+  .dbox .clr:hover{color:var(--warn)}
+  .prevWrap{flex:1;position:relative;background:#FAF8F3;border:1px solid var(--line);border-radius:var(--r-box);overflow:hidden;min-width:0}
 
-  /* ---------- 右面板：可折叠 + 宽度可拖 ---------- */
-  .sec h4{cursor:pointer;user-select:none}
-  .sec h4 .n{display:none}
-  .sec h4::after{content:'▾';margin-left:auto;color:var(--ink-3);font-size:10px}
-  .sec.collapsed h4::after{content:'▸'}
-  .sec.collapsed > *:not(h4){display:none !important}
-  .sec.collapsed{padding-bottom:10px}
-  #panelGrip{flex:0 0 5px;cursor:col-resize;background:transparent;transition:background .15s}
+  #panelGrip{flex:0 0 4px;cursor:col-resize;background:transparent;transition:background-color var(--t-micro) var(--ease)}
   #panelGrip:hover,#panelGrip.drag{background:var(--line-2)}
+
+  /* ---------- 启动遮罩 ---------- */
+  #boot{position:absolute;inset:0;display:grid;place-items:center;background:rgba(250,248,243,.92);z-index:5}
+  .boot-box{text-align:center;color:var(--ink-3);font-size:var(--fs-ctrl);line-height:1.9}
+  .boot-title{font-size:var(--fs-body);color:var(--ink-2);margin-bottom:var(--sp-1)}
+
+  /* ---------- 新手引导卡 ---------- */
+  #onboard{
+    position:fixed;right:var(--sp-4);bottom:var(--sp-4);width:308px;background:var(--panel);
+    border:1px solid var(--line-2);border-radius:var(--r-pop);box-shadow:var(--sh-3);
+    padding:var(--sp-4);z-index:60;display:none;
+  }
+  .ob-head{display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-2)}
+  .ob-head strong{font-size:var(--fs-body);font-weight:500}
+  #obStep{font-size:var(--fs-aux);color:var(--ink-3);font-variant-numeric:tabular-nums}
+  #obSkip{margin-left:auto;height:24px;line-height:22px;padding:0 var(--sp-2);font-size:var(--fs-aux)}
+  #obBody{font-size:var(--fs-ctrl);line-height:1.7;color:var(--ink-2);min-height:56px}
+  .ob-foot{display:flex;gap:var(--sp-2);margin-top:var(--sp-3)}
+  .ob-foot .btn{flex:1;height:28px;line-height:26px}
+
+  /* ---------- 快捷键面板 ---------- */
+  #shortcuts{
+    position:fixed;inset:0;background:rgba(20,18,14,.42);z-index:70;display:none;
+    align-items:center;justify-content:center;
+  }
+  .sc-dialog{
+    background:var(--panel);border:1px solid var(--line-2);border-radius:var(--r-pop);
+    box-shadow:var(--sh-3);padding:var(--sp-6);width:520px;max-height:76vh;overflow:auto;
+  }
+  .sc-head{display:flex;align-items:center;margin-bottom:var(--sp-3)}
+  .sc-head strong{font-size:var(--fs-title);font-weight:700}
+  #shortcutsClose{margin-left:auto}
+  #shortcutsBody{font-size:var(--fs-ctrl);line-height:2.2;color:var(--ink-2)}
+  #shortcutsBody .sc-row{display:flex;gap:var(--sp-3);align-items:center}
+  #shortcutsBody kbd{min-width:96px}
+
+  /* ---------- 图纸点选弹层 ---------- */
+  #dgpOverlay{
+    position:fixed;inset:0;background:rgba(20,18,14,.58);z-index:85;display:none;
+    align-items:center;justify-content:center;
+  }
+  .dgp-dialog{
+    background:var(--panel);border:1px solid var(--line-2);border-radius:var(--r-pop);
+    box-shadow:var(--sh-3);padding:var(--sp-4);max-width:96vw;max-height:94vh;overflow:auto;
+  }
+  .dgp-head{display:flex;align-items:center;gap:var(--sp-3);margin-bottom:var(--sp-2)}
+  .dgp-head strong{font-size:var(--fs-body);font-weight:500}
+  .dgp-head .hint{flex:1;font-size:var(--fs-aux)}
+  .dgp-bar{display:flex;gap:var(--sp-2);margin-bottom:var(--sp-2)}
+  #dgpStatus{
+    margin:0 0 var(--sp-2);padding:var(--sp-2) var(--sp-3);background:var(--raised);
+    border:1px solid var(--line-2);border-radius:var(--r-ctrl);font-size:var(--fs-aux);
+    line-height:1.6;color:var(--ink-2);white-space:pre-wrap;min-height:32px;
+  }
+  .dgp-body{display:flex;gap:var(--sp-3);align-items:flex-start}
+  .dgp-left{flex:0 0 auto}
+  #dgpCanvas{display:block;cursor:crosshair;border:1px solid var(--line-2);border-radius:var(--r-ctrl);max-width:100%}
+  #dgpInputBox{display:none;margin-top:var(--sp-2)}
+  .dgp-input-row{display:flex;gap:var(--sp-2);align-items:center}
+  .dgp-input-row label{font-size:var(--fs-aux);white-space:nowrap;color:var(--ink-2)}
+  #dgpValue{flex:1;font-size:var(--fs-ctrl);min-width:160px}
+  #dgpNearHint{margin-top:var(--sp-1);font-size:var(--fs-aux)}
+  .dgp-right{flex:0 0 240px;max-height:520px;overflow-y:auto}
+  .dgp-list-title{font-size:var(--fs-aux);color:var(--ink-2);margin-bottom:var(--sp-1)}
+
+  /* ---------- 密钥弹层 ---------- */
+  #aiKeyDialog{
+    position:fixed;inset:0;background:rgba(20,18,14,.42);z-index:95;display:none;
+    align-items:center;justify-content:center;
+  }
+  .aikey-dialog{
+    background:var(--panel);color:var(--ink);border:1px solid var(--line-2);border-radius:var(--r-pop);
+    padding:var(--sp-4);width:360px;max-width:90vw;box-shadow:var(--sh-3);
+  }
+  .aikey-head{display:flex;align-items:center;margin-bottom:var(--sp-3)}
+  .aikey-head strong{font-size:var(--fs-title);font-weight:700;flex:1}
+  .aikey-dialog .hint{margin-bottom:var(--sp-2);line-height:1.6}
+  #aiKeyInput{
+    width:100%;height:32px;padding:0 var(--sp-3);border:1px solid var(--line-2);border-radius:var(--r-ctrl);
+    background:var(--control);color:var(--ink);font:inherit;font-size:var(--fs-ctrl);
+  }
+  #aiKeyStatus{margin-top:var(--sp-2);min-height:20px;line-height:1.6}
+  #aiKeySave{width:100%;margin-top:var(--sp-3);height:32px;line-height:30px}
 
   /* ---------- 空状态引导卡 ---------- */
   #emptyState{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:4}
-  .es-card{pointer-events:auto;text-align:center;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-2);padding:26px 30px;max-width:420px}
-  .es-title{font-size:16px;font-weight:700;color:var(--ink);margin-bottom:14px}
-  .es-btns{display:flex;flex-direction:column;gap:8px}
-  .es-btns .btn{height:34px;line-height:32px;font-size:13px}
-  .es-hint{margin-top:12px;font-size:11px;color:var(--ink-3)}
+  .es-card{
+    pointer-events:auto;text-align:center;background:rgba(255,255,255,.94);border:1px solid var(--line);
+    border-radius:var(--r-pop);box-shadow:var(--sh-2);padding:var(--sp-6);max-width:420px;
+  }
+  .es-title{font-size:var(--fs-title);font-weight:700;color:var(--ink);margin-bottom:var(--sp-4)}
+  .es-btns{display:flex;flex-direction:column;gap:var(--sp-2)}
+  .es-btns .btn{height:36px;line-height:34px;font-size:var(--fs-body)}
+  .es-hint{margin-top:var(--sp-3);font-size:var(--fs-aux);color:var(--ink-3)}
 
   /* ---------- 布尔画布拾取浮条 ---------- */
-  #boolFloat{position:fixed;z-index:92;display:none;background:var(--panel);border:1px solid var(--line-2);border-radius:8px;box-shadow:var(--sh-2);padding:6px;gap:4px;align-items:center}
+  #boolFloat{position:fixed;z-index:92;display:none;background:var(--panel);border:1px solid var(--line-2);border-radius:var(--r-ctrl);box-shadow:var(--sh-2);padding:var(--sp-1);gap:var(--sp-1);align-items:center}
   #boolFloat.on{display:flex}
-  #boolFloat .btn{height:26px;line-height:24px}
+  #boolFloat .btn{height:28px;line-height:26px}
 
-  /* ---------- 偏好弹层（音效/示例收纳） ---------- */
-  #prefsPopover{position:fixed;right:24px;top:96px;width:260px;background:var(--panel);border:1px solid var(--line-2);border-radius:10px;box-shadow:var(--sh-3);padding:14px 16px;z-index:80;display:none}
-  #prefsPopover h4{font-size:13px;font-weight:700;margin-bottom:10px;display:flex;align-items:center}
-  #prefsPopover .row{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+  /* ---------- 弹层 ---------- */
+  #prefsPopover,#tbPopover{
+    position:fixed;right:var(--sp-6);top:96px;width:300px;background:var(--panel);
+    border:1px solid var(--line-2);border-radius:var(--r-pop);box-shadow:var(--sh-3);
+    padding:var(--sp-4);z-index:80;display:none;
+  }
+  #prefsPopover h4,#tbPopover h4{font-size:var(--fs-body);font-weight:500;margin-bottom:var(--sp-3);display:flex;align-items:center}
+  #prefsPopover .row{display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-2)}
   #prefsPopover select{width:100%}
-
-  /* ---------- 标题栏弹层 ---------- */
-  #tbPopover{position:fixed;right:24px;top:96px;width:300px;background:var(--panel);border:1px solid var(--line-2);border-radius:10px;box-shadow:var(--sh-3);padding:14px 16px;z-index:80;display:none}
-  #tbPopover h4{font-size:13px;font-weight:700;margin-bottom:10px;display:flex;align-items:center}
-  #tbPopover .row{display:grid;grid-template-columns:56px 1fr;gap:6px;align-items:center;margin-bottom:7px}
-  #tbPopover .row label{font-size:11.5px;color:var(--ink-2)}
+  #tbPopover .row{display:grid;grid-template-columns:56px 1fr;gap:var(--sp-2);align-items:center;margin-bottom:var(--sp-2)}
+  #tbPopover .row label{font-size:var(--fs-aux);color:var(--ink-2)}
   #tbPopover input,#tbPopover select{width:100%}
 
   /* ---------- 图纸预览 + 就地编辑 ---------- */
-  #sheetHost{position:absolute;inset:0;overflow:auto;background:#e8ebe8;display:none;padding:12px}
+  #sheetHost{position:absolute;inset:0;overflow:auto;background:#E8E5DE;display:none;padding:var(--sp-3)}
   #sheetHost svg{display:block;width:100%;height:auto;box-shadow:var(--sh-2)}
-  #tbInline{position:fixed;z-index:90;display:none;height:26px;line-height:24px;font-size:12px;padding:0 6px;border:1px solid var(--green);border-radius:4px;background:#fff;box-shadow:var(--sh-2)}
+  #tbInline{position:fixed;z-index:90;display:none;height:28px;line-height:26px;font-size:var(--fs-ctrl);padding:0 var(--sp-2);border:1px solid var(--accent);border-radius:var(--r-ctrl);background:var(--control);box-shadow:var(--sh-2)}
+
+  /* ---------- 右键菜单 / 特征树行：原先写死在内联 style 里，改成类 ---------- */
+  #objContextMenu{
+    position:fixed;z-index:90;display:none;background:var(--panel);
+    border:1px solid var(--line-2);border-radius:var(--r-box);box-shadow:var(--sh-3);
+    padding:var(--sp-1);min-width:140px;font-size:var(--fs-ctrl);
+  }
+  .ctx-head{padding:var(--sp-1) var(--sp-3) var(--sp-2);font-size:var(--fs-aux);color:var(--ink-3);border-bottom:1px solid var(--line);margin-bottom:var(--sp-1);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ctx-item{padding:var(--sp-2) var(--sp-3);border-radius:var(--r-ctrl);cursor:pointer;color:var(--ink)}
+  .ctx-item:hover{background:var(--sel-bg);color:var(--sel-ink)}
+  .ctx-item.is-danger{color:var(--warn)}
+  .ctx-item.is-danger:hover{background:var(--warn-soft)}
+  .ctx-sep{height:1px;background:var(--line);margin:var(--sp-1) 0}
+
+  .ftRow{
+    display:flex;align-items:center;gap:var(--sp-1);padding:var(--sp-1) var(--sp-2);
+    border-radius:var(--r-ctrl);margin-bottom:var(--sp-1);
+    background:var(--control);border:1px solid var(--line-2);
+  }
+  .ftRow.is-off{background:var(--panel)}
+  .ftRow.is-bad{background:var(--warn-soft);border-color:rgba(180,71,42,.35)}
+  .ftBadge{font-size:var(--fs-aux);min-width:36px;font-family:var(--mono);color:var(--ok)}
+  .ftRow.is-off .ftBadge{color:var(--ink-3)}
+  .ftRow.is-bad .ftBadge{color:var(--warn)}
+  .ftSum{flex:1;font-size:var(--fs-aux);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ftRow.is-off .ftSum{color:var(--ink-3);text-decoration:line-through}
+  .ftVol{font-size:var(--fs-aux);color:var(--ink-3);min-width:48px;text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+  .ftRow .btn{padding:0 var(--sp-1);font-size:var(--fs-aux);height:24px;line-height:22px;min-width:24px}
+
+  /* ---------- 快捷键键帽 ---------- */
+  kbd,.kbd{
+    display:inline-block;min-width:20px;padding:0 var(--sp-1);height:20px;line-height:18px;
+    border:1px solid var(--line-2);border-bottom-width:2px;border-radius:var(--r-ctrl);
+    background:var(--control);color:var(--ink-2);font-family:var(--mono);font-size:var(--fs-aux);
+    text-align:center;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .btn,.chip,.seg button,.shape,.obj,.tabs button,select,input{transition:none}
+    .btn:active,.chip:active,.seg button:active,.shape:active,.tabs button:active{transform:none}
+    .sec h4::after,#panelGrip{transition:none}
+  }
 </style>
 <link rel="stylesheet" href="ui-polish.css">
+<link rel="stylesheet" href="motion.css">
 </head>
 <body>
 <div class="app">
-  <!-- ============ 左列 ============ -->
-  <div class="left">
-    <div class="topbar">
-      <div class="logo">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#2C6448" stroke-width="1.5">
-          <path d="M12 2.6 21 7.3v9.4L12 21.4 3 16.7V7.3z"/>
-          <path d="M3 7.3 12 12l9-4.7M12 12v9.4"/>
-        </svg>
-        <div>
-          <b>工程制图建模台</b>
-          <span>布尔建模 · 三视图 · 由视图建形</span>
-        </div>
-      </div>
-      <div class="tabs" id="tabs">
-        <button data-tab="model" class="on">建模</button>
-        <button data-tab="views">三视图</button>
-        <button data-tab="from">由视图建形</button>
-      </div>
-      <div class="spacer"></div>
-      <button class="btn install-btn" id="installBtn" style="display:none" title="安装为桌面应用">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          style="vertical-align:-2px;margin-right:5px">
-          <path d="M12 3v12M7 11l5 5 5-5M4 21h16"/>
-        </svg>安装
-      </button>
-    </div>
-
-    <!-- 建模工具栏 -->
-    <div class="actions" id="barModel">
-      <button class="btn" id="importMeshBtn" title="导入封闭 STL 或 OBJ 三角网格">导入 STL / OBJ</button>
-      <select id="modelUpAxis" title="导入模型文件的上方向" aria-label="导入模型的上方向"><option value="y">Y 向上</option><option value="z">Z 向上</option></select>
-      <input id="modelFileInput" type="file" accept=".stl,.obj,.glb,model/stl,model/gltf-binary,application/sla,text/plain" hidden>
-      <button class="btn" id="exportStlBtn" title="导出当前选中物体为 STL">导出 STL</button>
-      <button class="btn" id="exportObjBtn" title="导出当前选中物体为 OBJ">导出 OBJ</button>
-      <button class="btn" id="douyinExportBtn" title="生成抖音竖屏素材：36 帧转台 ZIP、透明 4K 等轴测图、自动标注卡">抖音素材</button>
-      <button class="btn" id="saveProjectBtn" title="保存当前工程项目">保存项目</button>
-      <button class="btn" id="loadProjectBtn" title="打开工程项目">打开项目</button>
-      <button class="btn" id="inspectModelBtn" title="检查当前模型的尺寸和网格状态">模型检查</button>
-      <button class="btn" id="measureModelBtn" title="测量并设置选中模型的目标尺寸">尺寸测量</button>
-      <input id="projectFileInput" type="file" accept=".drawing,.json,application/json" hidden>
-      <label class="check" style="margin:0 0 0 4px;white-space:nowrap"><input type="checkbox" id="clickSound" checked>点击音效</label>
-      <input type="range" id="clickVolume" min="0" max="100" value="65" step="5" title="点击音效音量" aria-label="点击音效音量" style="width:76px;vertical-align:middle;margin-left:2px">
-      <select id="sampleSel">
-        <option value="">载入示例…</option>
-        <option value="cone">圆锥 + 圆柱孔 + 切块</option>
-        <option value="block">带孔方块</option>
-        <option value="bracket">L 形支架</option>
-        <option value="frustum">圆台 + 通孔</option>
-      </select>
-      <button class="btn icon" id="undoBtn" title="撤销">↶</button>
-      <button class="btn icon" id="redoBtn" title="重做">↷</button>
-      <button class="btn" id="boolPickBtn" title="在画布上点 A（被修改）再点 B（工具），浮条选并/差/交">画布布尔</button>
-      <button class="btn" id="clearBtn">清空模型</button>
-      <button class="btn" id="howBtn">帮助</button>
-      <button class="btn icon" id="prefsBtn" title="偏好与示例：音效、音量、载入示例">⚙</button>
-    </div>
-
-    <!-- 三视图工具栏 -->
-    <div class="actions" id="barViews" style="display:none">
-      <span class="hint" style="padding:0;font-size:12px">工程图纸：投影法、图幅、标题栏和剖切符号均可调整</span>
-      <select id="projectionMode" title="投影法"><option value="first">第一角法</option><option value="third">第三角法</option></select>
-      <select id="frontDir" title="主视图方向">
-        <option value="-z">主视：从前向后</option>
-        <option value="+z">主视：从后向前</option>
-        <option value="-x">主视：从左向右</option>
-        <option value="+x">主视：从右向左</option>
-      </select>
-      <select id="sideView" title="侧视图方向">
-        <option value="left">左视图</option>
-        <option value="right">右视图</option>
-      </select>
-      <label class="check" style="margin:0"><input type="checkbox" id="mirrorProj">镜像投影</label>
-      <select id="layoutMode" title="视图布局">
-        <option value="first">第一角布局</option>
-        <option value="third">第三角布局</option>
-        <option value="custom">自定义布局</option>
-      </select>
-      <select id="sheetSize" title="图幅"><option value="A4">A4</option><option value="A3">A3</option><option value="A2">A2</option><option value="A1">A1</option></select>
-      <label class="check" style="margin:0"><input type="checkbox" id="sheetFrame" checked>图框</label>
-      <button class="btn" id="titleBlockBtn" title="填写零件名称、图号、材料、比例等标题栏信息">标题栏…</button>
-      <button class="btn" id="sheetPreviewBtn" title="预览整张图纸（含图框与标题栏），标题栏格可直接点击编辑">图纸预览</button>
-      <button class="btn" id="exportViewsBtn" title="将三视图导出为 SVG 图片">导出三视图</button>
-      <button class="btn" id="exportDxfBtn" title="将三视图导出为 DXF，可在 AutoCAD / 中望 / CAXA 里打开">导出 DXF</button>
-      <button class="btn" id="exportPdfBtn" title="将整张图纸（图框+标题栏+真比例）导出为 PDF">导出 PDF</button>
-      <input id="dxfFileInput" type="file" accept=".dxf" hidden>
-    </div>
-
-    <!-- 由视图建形工具栏 -->
-    <div class="actions" id="barFrom" style="display:none">
-      <button class="btn primary" id="buildBtn">由三视图建形</button>
-      <button class="btn" id="importDxfBtn" title="导入 DXF 轮廓到草图并建形">导入 DXF</button>
-      <button class="btn" id="clearDraw">清空草图</button>
-      <button class="btn" id="coneBtn" title="画一个带孔的板作为示例">示例：带孔板</button>
-      <label style="font-size:12px">尺寸类型</label><select id="dimensionType"><option value="reference">参考尺寸</option><option value="driving">驱动尺寸</option><option value="locked">锁定约束</option></select>
-      <button class="btn" id="addSketchDimensionBtn" title="选中边则加线长；选中圆则加直径">添加尺寸</button>
-      <button class="btn" id="addCircleDiameterBtn" title="对选中圆添加直径驱动尺寸">直径</button>
-      <button class="btn" id="addCircleRadiusBtn" title="对选中圆添加半径驱动尺寸">半径</button>
-      <button class="btn" id="constrainHorizontalBtn">水平</button><button class="btn" id="constrainVerticalBtn">垂直</button>
-      <button class="btn" id="constrainConcentricBtn" title="两圆同心：先选一圆，再点另一圆后点此按钮">同心</button>
-      <button class="btn" id="linkViewHeightBtn" title="把主视与左视的同向高度尺寸联动">三视高度联动</button>
-      <button class="btn" id="toggleConstraintsBtn">隐藏约束</button>
-      <select id="solverPerfMode" title="求解范围"><option value="incremental">增量</option><option value="full">全量参考</option></select>
-      <select id="sketchTool" title="草图工具"><option value="polyline">折线</option><option value="arc">圆弧</option><option value="rectangle">矩形</option><option value="centerRect">中心矩形</option><option value="circle">圆</option><option value="polygon">正多边形</option></select>
-      <button class="btn" id="deleteSketchElementBtn">删除选中要素</button>
-      <span class="hint" id="solverStatus">自由度 — · 约束 —</span>
-      <label class="check" style="margin:0"><input type="checkbox" id="sketchSnap" checked>吸附</label>
-      <label class="check" style="margin:0"><input type="checkbox" id="autoRebuild">自动更新模型</label>
-    </div>
-
-    <!-- 草图编辑运算 -->
-    <div class="actions" id="barSketchOps" style="display:none">
-      <span class="hint" style="padding:0;font-size:12px">草图运算（先点选顶点或边）</span>
-      <input type="number" id="opChamfer" value="5" step="0.5" min="0.5" aria-label="倒角距离" title="倒角距离" style="width:58px">
-      <button class="btn" id="applyChamferBtn">倒角</button>
-      <input type="number" id="opFillet" value="6" step="0.5" min="0.5" aria-label="圆角半径" title="圆角半径" style="width:58px">
-      <button class="btn" id="applyFilletBtn">圆角</button>
-      <button class="btn" id="applyTrimBtn" title="删除选中边，相邻两边连成一条">修剪</button>
-      <input type="number" id="opExtend" value="5" step="0.5" min="0.5" aria-label="延伸距离" title="延伸距离" style="width:58px">
-      <button class="btn" id="applyExtendBtn">延伸</button>
-      <input type="number" id="opOffset" value="5" step="0.5" aria-label="偏移距离，负数向内" title="偏移距离，负数向内" style="width:66px">
-      <button class="btn" id="applyOffsetBtn">偏移</button>
-      <button class="btn" id="applyMirrorBtn" title="关于视图竖直中线镜像">镜像</button>
-      <select id="arrayMode" title="阵列方式"><option value="linear">线性</option><option value="circular">圆周</option></select>
-      <input type="number" id="opArrayCount" value="3" step="1" min="2" max="24" aria-label="阵列数量" title="阵列数量" style="width:52px">
-      <input type="number" id="opArraySpacing" value="20" step="1" aria-label="线性阵列间距" title="线性阵列间距" style="width:62px">
-      <button class="btn" id="applyArrayBtn">阵列</button>
-    </div>
-
-    <div class="hint" id="sketchHint" style="color:#5b6b60">在左侧三个框里点击绘制封闭轮廓；Shift+拖动顶点可局部编辑。外轮廓内的闭合轮廓识别为孔。</div>
-
-    <div class="hint" id="hintModel">拖动旋转视角 · 点击选中物体 · S 缩放 / G 移动 / R 旋转 · 1 主视图 / 2 左视图 / 3 俯视图</div>
-    <div class="hint" id="importHint" style="padding-top:0">支持导入封闭 STL/OBJ/GLB；带标注的工程图请用右侧「从图纸参数建模」。</div>
-    <div class="chips" id="chipsModel">
-      <button class="chip on" data-tool="select">选择</button>
-      <select id="selModeSel" title="选择对象类型" aria-label="选择对象类型">
-        <option value="object">整体</option>
-        <option value="face">面</option>
-        <option value="edge">边</option>
-        <option value="vertex">点</option>
-      </select>
-      <select id="selFilterSel" title="选择过滤器" aria-label="选择过滤器">
-        <option value="all">不过滤</option>
-        <option value="visible">仅可见</option>
-        <option value="box">长方体</option>
-        <option value="cylinder">圆柱</option>
-        <option value="import">导入件</option>
-      </select>
-      <label class="check" style="margin:0"><input type="checkbox" id="pierceSel">穿透选择</label>
-      <label class="check" style="margin:0"><input type="checkbox" id="handlesOn" checked>手柄</label>
-      <button class="chip" data-tool="move">移动</button>
-      <button class="chip" data-tool="moveY">Y 轴移动</button>
-      <button class="chip" data-tool="moveDown">向下移动</button>
-      <button class="chip" data-tool="rotate">旋转</button>
-      <button class="chip" data-tool="scale">缩放</button>
-      <button class="chip" data-cam="iso">立体</button>
-      <button class="chip" data-cam="front">主视</button>
-      <button class="chip" data-cam="left">左视</button>
-      <button class="chip" data-cam="top">俯视</button>
-    </div>
-
-    <!-- 画布区 -->
-    <div class="stage" id="stage">
-      <canvas id="gl"></canvas>
-      <svg class="axiswidget" width="46" height="46" viewBox="0 0 46 46" id="axisWidget"></svg>
-      <div id="boot" style="position:absolute;inset:0;display:grid;place-items:center;background:rgba(244,246,242,.92);z-index:5">
-        <div style="text-align:center;color:#5b6b60;font-size:12.5px;line-height:1.9">
-          <div style="font-size:15px;color:#26332c;margin-bottom:5px">正在加载几何内核</div>
-          manifold-3d · WASM 约 530 KB
-        </div>
-      </div>
-      <div id="emptyState" style="display:none">
-        <div class="es-card">
-          <div class="es-title">从这开始</div>
-          <div class="es-btns">
-            <button class="btn primary" id="esAdd">加一个形体</button>
-            <button class="btn" id="esImport">导入 STL / OBJ</button>
-            <button class="btn" id="esDrawing">照图纸建（填尺寸）</button>
-          </div>
-          <div class="es-hint">也可以按 F1 看全部快捷键</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="statusbar">
-      <span class="dot"></span>
-      <span id="statusMain">就绪</span>
-      <span class="right" id="statusDims">—</span>
-    </div>
-  </div>
-
-  <!-- ============ 右侧面板 ============ -->
-  <div id="panelGrip" title="拖动调整面板宽度，双击恢复默认"></div>
+  <!-- ============ 左侧面板 ============ -->
   <aside class="right" id="rightPanel">
     <div class="rightScroll" id="rightScroll">
-      <div id="quickStart" style="position:sticky;top:0;z-index:3;display:flex;gap:6px;padding:8px 0;margin:-2px 0 6px;background:var(--panel);box-shadow:0 1px 0 var(--line)">
+      <div id="quickStart" style="position:sticky;top:0;z-index:3;display:flex;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);margin:0 0 var(--sp-4);background:var(--panel);border-bottom:1px solid var(--line)">
         <button class="btn primary" id="qsShape" title="展开形体库，加一个形体" style="flex:1">加形体</button>
         <button class="btn" id="qsDraw" title="按图纸标注填尺寸，生成精确零件" style="flex:1">照图纸建</button>
         <button class="btn" id="qsHelp" title="3 分钟上手">上手</button>
@@ -506,20 +567,22 @@
         </div>
       </div>
       <div class="empty" id="trEmpty">未选中物体</div>
-      <div class="row" style="margin-top:8px" title="长 X / 宽 Z / 高 Y，单位 mm"><label>目标尺寸</label>
-        <input type="number" id="targetDimX" min="0.01" step="0.1" aria-label="目标尺寸 长（X 轴）毫米" placeholder="长 X mm">
-        <input type="number" id="targetDimY" min="0.01" step="0.1" aria-label="目标尺寸 高（Y 轴）毫米" placeholder="高 Y mm">
-        <input type="number" id="targetDimZ" min="0.01" step="0.1" aria-label="目标尺寸 宽（Z 轴）毫米" placeholder="宽 Z mm">
+      <!-- 轴顺序跟上面「尺寸」行一致：长 X / 宽 Z / 高 Y。两行同形输入框挨着，
+           顺序错一个就是读错尺寸。 -->
+      <div class="row" style="margin-top:var(--sp-2)" title="长 X / 宽 Z / 高 Y，单位 mm"><label>目标尺寸</label>
+        <input type="number" id="targetDimX" min="0.01" step="0.1" aria-label="目标尺寸 长（X 轴）毫米"><span class="u">长 X</span>
+        <input type="number" id="targetDimZ" min="0.01" step="0.1" aria-label="目标尺寸 宽（Z 轴）毫米"><span class="u">宽 Z</span>
+        <input type="number" id="targetDimY" min="0.01" step="0.1" aria-label="目标尺寸 高（Y 轴）毫米"><span class="u">高 Y</span>
       </div>
-      <button class="btn" id="applyTargetDimsBtn" style="width:100%;margin-top:2px">按目标尺寸缩放</button>
-      <div class="note" id="modelQualityReport" style="margin-top:8px;font-size:11px;line-height:1.6">选择物体后显示尺寸与网格状态</div>
+      <button class="btn" id="applyTargetDimsBtn" style="width:100%;margin-top:var(--sp-1)">按目标尺寸缩放</button>
+      <div class="note" id="modelQualityReport" style="margin-top:var(--sp-2);font-size:var(--fs-aux);line-height:1.6">选择物体后显示尺寸与网格状态</div>
     </section>
 
     <!-- 物体 -->
     <section class="sec" id="secObj">
       <h4><span class="n">2</span>物体 <span id="objCount" style="color:var(--ink-3);font-weight:400">0</span></h4>
       <div class="objlist" id="objList"></div>
-      <div class="row" style="margin-top:8px;gap:6px">
+      <div class="row" style="margin-top:var(--sp-2);gap:var(--sp-2)">
         <button class="btn wide" id="dupBtn">复制</button>
         <button class="btn wide" id="delBtn">删除</button>
       </div>
@@ -528,42 +591,42 @@
     <!-- 布尔 -->
     <section class="sec" id="secBool">
       <h4><span class="n">3</span>布尔修改器</h4>
-      <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">目标物体（被修改）</div>
-      <select id="boolTarget" style="width:100%;margin-bottom:9px"></select>
-      <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">运算</div>
+      <div class="field-label">目标物体（被修改）</div>
+      <select id="boolTarget" style="width:100%;margin-bottom:var(--sp-3)"></select>
+      <div class="field-label">运算</div>
       <div class="seg" id="boolOps">
         <button data-op="union">并集 ∪</button>
         <button data-op="subtract" class="on">差集 −</button>
         <button data-op="intersect">交集 ∩</button>
       </div>
-      <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">工具物体（不参与修改）</div>
+      <div class="field-label">工具物体（不参与修改）</div>
       <select id="boolTool" style="width:100%"></select>
       <label class="check"><input type="checkbox" id="keepTool" checked>保留工具物体</label>
-      <button class="btn primary" id="applyBool" style="width:100%;margin-top:4px">应用布尔</button>
+      <button class="btn primary" id="applyBool" style="width:100%;margin-top:var(--sp-1)">应用布尔</button>
     </section>
 
     <!-- 切割剖视 -->
     <section class="sec" id="secCut">
       <h4><span class="n">4</span>切割 · 剖视</h4>
 
-      <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">目标物体</div>
-      <select id="cutTarget" style="width:100%;margin-bottom:10px"></select>
+      <div class="field-label">目标物体</div>
+      <select id="cutTarget" style="width:100%;margin-bottom:var(--sp-3)"></select>
 
       <!-- 剖切平面 -->
-      <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">剖切平面</div>
+      <div class="field-label">剖切平面</div>
       <div class="seg" id="cutAxis">
         <button data-axis="x" class="on">⊥ X</button>
         <button data-axis="y">⊥ Y</button>
         <button data-axis="z">⊥ Z</button>
       </div>
 
-      <div class="row" style="margin-bottom:6px">
-        <label style="width:44px">位置</label>
+      <div class="row" style="margin-bottom:var(--sp-2)">
+        <label style="width:48px">位置</label>
         <input type="range" id="cutOffset" min="-100" max="100" value="0" step="0.5" style="flex:1">
-        <input type="number" id="cutOffsetNum" value="0" step="0.5" style="width:62px">
+        <input type="number" id="cutOffsetNum" value="0" step="0.5" style="width:64px">
       </div>
 
-      <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">保留哪一侧</div>
+      <div class="field-label">保留哪一侧</div>
       <div class="seg" id="cutKeep">
         <button data-keep="positive" class="on">正侧</button>
         <button data-keep="negative">负侧</button>
@@ -571,41 +634,41 @@
 
       <label class="check"><input type="checkbox" id="cutHatch" checked>切面填充 45° 剖面线</label>
       <label class="check"><input type="checkbox" id="cutShowPlane">显示剖切平面（可直接拖动）</label>
-      <div class="hint" id="cutPlaneHint" style="margin:2px 0 6px">勾选后，在视图里按住蓝色平面拖动即可改位置</div>
-      <div class="hint" id="cutPlaneReadout" style="margin:0 0 6px;font-variant-numeric:tabular-nums"></div>
+      <div class="hint" id="cutPlaneHint" style="margin:var(--sp-1) 0 var(--sp-2)">勾选后，在视图里按住蓝色平面拖动即可改位置</div>
+      <div class="hint" id="cutPlaneReadout" style="margin:0 0 var(--sp-2);font-variant-numeric:tabular-nums"></div>
 
-      <button class="btn primary" id="applyCut" style="width:100%;margin-top:2px">生成剖切体（生成两件，原件移除，可撤销）</button>
+      <button class="btn primary" id="applyCut" style="width:100%;margin-top:var(--sp-1)">生成剖切体（生成两件，原件移除，可撤销）</button>
 
-      <div style="border-top:1px dashed var(--line-2);margin:12px 0 10px"></div>
+      <div style="border-top:1px dashed var(--line-2);margin:var(--sp-3) 0 var(--sp-3)"></div>
 
       <!-- 半剖 / 局部剖 -->
-      <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">半剖 / 局部剖（保留单件，露出内部）</div>
-      <div class="row" style="gap:5px;margin-bottom:5px">
-        <label style="width:44px">局部</label>
+      <div class="field-label">半剖 / 局部剖（保留单件，露出内部）</div>
+      <div class="row" style="gap:var(--sp-1);margin-bottom:var(--sp-1)">
+        <label style="width:48px">局部</label>
         <input type="number" id="localLen" value="20" step="1" title="局部剖开口长 X"><span class="u">长</span>
         <input type="number" id="localWid" value="20" step="1" title="局部剖开口宽 Z"><span class="u">宽</span>
         <input type="number" id="localH" value="15" step="1" title="局部剖深度 Y"><span class="u">深</span>
       </div>
-      <button class="btn" id="applyHalfCut" style="width:100%;margin-bottom:5px">半剖（切掉四分之一）</button>
+      <button class="btn" id="applyHalfCut" style="width:100%;margin-bottom:var(--sp-1)">半剖（切掉四分之一）</button>
       <button class="btn" id="applyLocalCut" style="width:100%">局部剖（顶面开缺口）</button>
 
-      <div style="border-top:1px dashed var(--line-2);margin:12px 0 10px"></div>
+      <div style="border-top:1px dashed var(--line-2);margin:var(--sp-3) 0 var(--sp-3)"></div>
 
       <!-- 方块切割 -->
-      <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">切块（挖掉一块）</div>
-      <div class="row" style="gap:5px">
+      <div class="field-label">切块（挖掉一块）</div>
+      <div class="row" style="gap:var(--sp-1)">
         <input type="number" id="boxLen" value="30" step="1" title="长 X"><span class="u">长</span>
         <input type="number" id="boxWid" value="30" step="1" title="宽 Z"><span class="u">宽</span>
         <input type="number" id="boxH" value="40" step="1" title="高 Y"><span class="u">高</span>
       </div>
-      <div class="row" style="gap:5px;margin-top:5px">
+      <div class="row" style="gap:var(--sp-1);margin-top:var(--sp-1)">
         <input type="number" id="boxX" value="0" step="1" title="位置 X"><span class="u">X</span>
         <input type="number" id="boxY" value="30" step="1" title="位置 Y"><span class="u">Y</span>
         <input type="number" id="boxZ" value="0" step="1" title="位置 Z"><span class="u">Z</span>
       </div>
-      <button class="btn" id="applyBoxCut" style="width:100%;margin-top:8px">挖掉这一块</button>
+      <button class="btn" id="applyBoxCut" style="width:100%;margin-top:var(--sp-2)">挖掉这一块</button>
 
-      <div class="note" style="margin-top:10px;font-size:11px;line-height:1.6">
+      <div class="note" style="margin-top:var(--sp-3);font-size:var(--fs-aux);line-height:1.6">
         剖切平面宜通过孔的轴线或对称面；剖面线与水平成 45°，同一零件各处方向、间距应一致。
       </div>
     </section>
@@ -614,18 +677,18 @@
     <!-- 模型修复 -->
     <section class="sec" id="secRepair">
       <h4><span class="n">5</span>模型修复</h4>
-      <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">检查对象</div>
-      <select id="repairTarget" style="width:100%;margin-bottom:8px"></select>
-      <div style="display:flex;gap:5px;margin-bottom:8px">
+      <div class="field-label">检查对象</div>
+      <select id="repairTarget" style="width:100%;margin-bottom:var(--sp-2)"></select>
+      <div style="display:flex;gap:var(--sp-1);margin-bottom:var(--sp-2)">
         <button class="btn" id="repairCheck" style="flex:1">检查模型</button>
         <button class="btn primary" id="repairAuto" style="flex:1">自动修复</button>
       </div>
-      <pre id="repairReport" style="margin:0 0 8px;padding:7px 9px;background:#f6f8f6;border:1px solid var(--line-2);border-radius:6px;font-size:10.5px;line-height:1.55;color:var(--ink-2);white-space:pre-wrap;max-height:150px;overflow:auto">尚未检查</pre>
+      <pre id="repairReport" style="margin:0 0 var(--sp-2);padding:var(--sp-2) var(--sp-3);background:var(--raised);border:1px solid var(--line-2);border-radius:var(--r-ctrl);font-size:var(--fs-aux);line-height:1.55;color:var(--ink-2);white-space:pre-wrap;max-height:150px;overflow:auto">尚未检查</pre>
       <label class="check"><input type="checkbox" id="repShowOpen" checked>显示开放边</label>
       <label class="check"><input type="checkbox" id="repShowNonManifold" checked>显示非流形边</label>
       <label class="check"><input type="checkbox" id="repShowSelfInt">显示自交面（较慢）</label>
-      <div class="row" style="gap:5px;margin-top:4px">
-        <label style="width:52px">单位</label>
+      <div class="row" style="gap:var(--sp-1);margin-top:var(--sp-1)">
+        <label style="width:56px">单位</label>
         <select id="repUnit" style="flex:1">
           <option value="1">保持原样</option>
           <option value="25.4">英寸 → mm</option>
@@ -634,19 +697,19 @@
           <option value="0.001">µm → mm</option>
         </select>
       </div>
-      <div class="row" style="gap:5px">
-        <label style="width:52px">简化比例</label>
+      <div class="row" style="gap:var(--sp-1)">
+        <label style="width:56px">简化比例</label>
         <input type="number" id="repSimplify" value="0" min="0" max="0.95" step="0.05" title="0 表示不简化">
       </div>
-      <div class="row" style="gap:5px">
-        <label style="width:52px">算法</label>
+      <div class="row" style="gap:var(--sp-1)">
+        <label style="width:56px">算法</label>
         <select id="repSimplifyMethod" style="flex:1">
           <option value="qem">QEM 边折叠（保形）</option>
           <option value="voxel">体素聚类（更快）</option>
         </select>
       </div>
-      <div class="row" style="gap:5px">
-        <label style="width:52px">重网格边长</label>
+      <div class="row" style="gap:var(--sp-1)">
+        <label style="width:56px">重网格边长</label>
         <input type="number" id="repRemesh" value="0" min="0" step="0.5" title="0 表示不重网格化">
       </div>
       <div class="shapes" id="repairLib"></div>
@@ -655,56 +718,56 @@
     <!-- 工程特征 -->
     <section class="sec" id="secFeature">
       <h4><span class="n">6</span>工程特征</h4>
-      <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:6px">作用对象</div>
-      <select id="featureTarget" style="width:100%;margin-bottom:8px"></select>
+      <div class="field-label">作用对象</div>
+      <select id="featureTarget" style="width:100%;margin-bottom:var(--sp-2)"></select>
 
-      <div class="row" data-ftrow="dia depth" style="gap:5px">
-        <label style="width:40px" id="ftlDia">孔径</label>
+      <div class="row" data-ftrow="dia depth" style="gap:var(--sp-1)">
+        <label style="width:48px" id="ftlDia">孔径</label>
         <input type="number" id="ftDia" value="12" step="0.5" min="0.5" title="孔径">
-        <label style="width:34px" id="ftlDepth">深</label>
+        <label style="width:36px" id="ftlDepth">深</label>
         <input type="number" id="ftDepth" value="60" step="1" min="0.5" title="特征深度">
       </div>
-      <div class="row" data-ftrow="axis" style="gap:5px">
-        <label style="width:40px">轴向</label>
+      <div class="row" data-ftrow="axis" style="gap:var(--sp-1)">
+        <label style="width:48px">轴向</label>
         <select id="ftAxis" style="flex:1" title="孔的钻入方向。侧面孔选 X 或 Z，竖直孔选 Y">
           <option value="y">Y 竖直</option>
           <option value="x">X 水平</option>
           <option value="z">Z 水平</option>
         </select>
       </div>
-      <div class="row" data-ftrow="head" style="gap:5px">
-        <label style="width:40px" id="ftlHeadDia">沉径</label>
+      <div class="row" data-ftrow="head" style="gap:var(--sp-1)">
+        <label style="width:48px" id="ftlHeadDia">沉径</label>
         <input type="number" id="ftHeadDia" value="22" step="0.5" min="0.5" title="沉头/沉孔直径">
-        <label style="width:34px" id="ftlHeadDepth">沉深</label>
+        <label style="width:36px" id="ftlHeadDepth">沉深</label>
         <input type="number" id="ftHeadDepth" value="8" step="0.5" min="0.5" title="沉头/沉孔深度">
       </div>
-      <div class="row" data-ftrow="pos" style="gap:5px">
-        <label style="width:40px">位置X</label>
+      <div class="row" data-ftrow="pos" style="gap:var(--sp-1)">
+        <label style="width:48px">位置X</label>
         <input type="number" id="ftX" step="1" placeholder="自动" title="特征中心 X，留空为自动">
-        <label style="width:34px">Y</label>
+        <label style="width:36px">Y</label>
         <input type="number" id="ftY" step="1" placeholder="自动" title="特征中心 Y，留空为自动">
-        <label style="width:34px">Z</label>
+        <label style="width:36px">Z</label>
         <input type="number" id="ftZ" step="1" placeholder="自动" title="特征中心 Z，留空为自动">
       </div>
-      <div class="row" data-ftrow="edge len" style="gap:5px;margin-bottom:8px">
-        <label style="width:40px" id="ftlEdge">边半径</label>
+      <div class="row" data-ftrow="edge len" style="gap:var(--sp-1);margin-bottom:var(--sp-2)">
+        <label style="width:48px" id="ftlEdge">边半径</label>
         <input type="number" id="ftEdge" value="4" step="0.5" min="0.5" title="倒角/圆角尺寸">
-        <label style="width:34px" id="ftlLen">长</label>
+        <label style="width:36px" id="ftlLen">长</label>
         <input type="number" id="ftLen" value="30" step="1" min="1" title="键槽/加强筋长度">
       </div>
 
-      <div class="hint" id="ftHint" style="margin:2px 0 8px;min-height:30px;line-height:1.5">把鼠标放到特征上，这里会说明会切掉什么</div>
+      <div class="hint" id="ftHint" style="margin:var(--sp-1) 0 var(--sp-2);min-height:30px;line-height:1.5">把鼠标放到特征上，这里会说明会切掉什么</div>
       <div class="shapes" id="featureLib"></div>
 
-      <div style="border-top:1px dashed var(--line-2);margin:10px 0 8px"></div>
-      <div style="display:flex;align-items:center;gap:5px;margin-bottom:6px">
-        <span style="font-size:11.5px;color:var(--ink-3);flex:1">特征树</span>
-        <button class="btn" id="treeAddMirror" title="加入镜像步骤" style="padding:0 6px;font-size:11px">+镜像</button>
-        <button class="btn" id="treeAddCut" title="加入剖切步骤" style="padding:0 6px;font-size:11px">+剖切</button>
-        <button class="btn" id="treeRebuild" title="清缓存全量重算" style="padding:0 6px;font-size:11px">重算后续</button>
+      <div style="border-top:1px dashed var(--line-2);margin:var(--sp-3) 0 var(--sp-2)"></div>
+      <div style="display:flex;align-items:center;gap:var(--sp-1);margin-bottom:var(--sp-2)">
+        <span class="field-label" style="flex:1">特征树</span>
+        <button class="btn" id="treeAddMirror" title="加入镜像步骤" style="padding:0 var(--sp-2);font-size:var(--fs-aux)">+镜像</button>
+        <button class="btn" id="treeAddCut" title="加入剖切步骤" style="padding:0 var(--sp-2);font-size:var(--fs-aux)">+剖切</button>
+        <button class="btn" id="treeRebuild" title="清缓存全量重算" style="padding:0 var(--sp-2);font-size:var(--fs-aux)">重算后续</button>
       </div>
-      <div id="featureTreeBox" style="margin-bottom:6px"></div>
-      <pre id="featureIO" style="margin:0;padding:6px 8px;background:#f6f8f6;border:1px solid var(--line-2);border-radius:6px;font-size:10.5px;line-height:1.5;color:var(--ink-2);white-space:pre-wrap;max-height:110px;overflow:auto"></pre>
+      <div id="featureTreeBox" style="margin-bottom:var(--sp-2)"></div>
+      <pre id="featureIO" style="margin:0 0 var(--sp-2);padding:var(--sp-2);background:var(--raised);border:1px solid var(--line-2);border-radius:var(--r-ctrl);font-size:var(--fs-aux);line-height:1.5;color:var(--ink-2);white-space:pre-wrap;max-height:110px;overflow:auto"></pre>
     </section>
 
       <!-- 从图纸参数建模：读标注 → 核对参数 → 预览后生成 -->
@@ -717,61 +780,61 @@
         </div>
 
         <div id="dpStep1">
-          <div class="hint" style="margin:0 0 8px;font-size:10.5px;line-height:1.5">先把图上的标注读进来，再去核对参数。也可以跳过，直接填数字。</div>
-          <div style="display:flex;gap:5px;margin-bottom:6px">
-            <button class="btn" id="dpSmartScan" style="flex:1;font-size:11.5px">智能识别标注</button>
-            <button class="btn" id="dpPickOnImage" style="flex:1;font-size:11.5px" title="打开图纸，在标注位置点选，软件按附近特征判定参数">在图纸上点选</button>
+          <div class="hint" style="margin:0 0 var(--sp-2);font-size:var(--fs-aux);line-height:1.5">先把图上的标注读进来，再去核对参数。也可以跳过，直接填数字。</div>
+          <div style="display:flex;gap:var(--sp-1);margin-bottom:var(--sp-2)">
+            <button class="btn" id="dpSmartScan" style="flex:1;font-size:var(--fs-ctrl)">智能识别标注</button>
+            <button class="btn" id="dpPickOnImage" style="flex:1;font-size:var(--fs-ctrl)" title="打开图纸，在标注位置点选，软件按附近特征判定参数">在图纸上点选</button>
           </div>
-          <div style="display:flex;gap:5px;margin-bottom:6px">
-            <button class="btn" id="dpAiRead" style="flex:1;font-size:11.5px" title="上传图纸图片，由千问 VL 读取明确标注的尺寸">识别图纸</button>
-            <button class="btn" id="dpAiKey" style="font-size:11.5px" title="设置本机加密保存的 DashScope API Key">设置密钥</button>
+          <div style="display:flex;gap:var(--sp-1);margin-bottom:var(--sp-2)">
+            <button class="btn" id="dpAiRead" style="flex:1;font-size:var(--fs-ctrl)" title="上传图纸图片，由千问 VL 读取明确标注的尺寸">识别图纸</button>
+            <button class="btn" id="dpAiKey" style="font-size:var(--fs-ctrl)" title="设置本机加密保存的 DashScope API Key">设置密钥</button>
             <input type="file" id="dpAiFile" accept="image/png,image/jpeg,image/webp" hidden>
           </div>
-          <div id="aiPanel" style="display:none;border:1px solid var(--line-2);border-radius:8px;padding:8px;margin-bottom:6px;background:var(--panel,#fbfcfa)">
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
-              <strong style="font-size:11.5px;flex:1">千问 VL 识别结果</strong>
-              <button class="btn" id="aiClose" style="padding:1px 6px;font-size:10.5px">关闭</button>
+          <div id="aiPanel" style="display:none;border:1px solid var(--line-2);border-radius:var(--r-box);padding:var(--sp-2);margin-bottom:var(--sp-2);background:var(--panel,#fbfcfa)">
+            <div style="display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-2)">
+              <strong style="font-size:var(--fs-ctrl);flex:1">千问 VL 识别结果</strong>
+              <button class="btn" id="aiClose" style="padding:0 var(--sp-2);font-size:var(--fs-aux)">关闭</button>
             </div>
-            <div id="aiStatus" class="hint" role="status" style="margin-bottom:6px;font-size:10.5px;line-height:1.5">选择一张清晰的图纸图片</div>
-            <div id="aiHighlightWrap" style="display:none;position:relative;margin-bottom:6px;border:1px solid var(--line-2);border-radius:6px;overflow:hidden;background:#111">
+            <div id="aiStatus" class="hint" role="status" style="margin-bottom:var(--sp-2);font-size:var(--fs-aux);line-height:1.5">选择一张清晰的图纸图片</div>
+            <div id="aiHighlightWrap" style="display:none;position:relative;margin-bottom:var(--sp-2);border:1px solid var(--line-2);border-radius:var(--r-ctrl);overflow:hidden;background:#111">
               <canvas id="aiHighlight" style="display:block;width:100%;max-height:180px"></canvas>
-              <div class="hint" style="position:absolute;left:6px;bottom:4px;color:#fff;background:rgba(0,0,0,.45);padding:1px 6px;border-radius:4px;font-size:10px">点对照表行可高亮原图位置</div>
+              <div class="hint" style="position:absolute;left:6px;bottom:4px;color:#fff;background:rgba(0,0,0,.45);padding:0 var(--sp-2);border-radius:var(--r-ctrl);font-size:var(--fs-aux)">点对照表行可高亮原图位置</div>
             </div>
-            <div id="aiResult" style="max-height:240px;overflow-y:auto;font-size:11px"></div>
-            <button class="btn primary" id="aiApply" style="width:100%;margin-top:7px;font-size:11.5px" disabled>填入参数</button>
-            <div class="hint" style="margin-top:5px;font-size:10px;line-height:1.5">只读取图上明确标注，不猜缺失尺寸；低置信项请先人工核对。</div>
+            <div id="aiResult" style="max-height:240px;overflow-y:auto;font-size:var(--fs-aux)"></div>
+            <button class="btn primary" id="aiApply" style="width:100%;margin-top:var(--sp-2);font-size:var(--fs-ctrl)" disabled>填入参数</button>
+            <div class="hint" style="margin-top:var(--sp-1);font-size:var(--fs-aux);line-height:1.5">只读取图上明确标注，不猜缺失尺寸；低置信项请先人工核对。</div>
           </div>
-          <div id="nsPanel" style="display:none;border:1px solid var(--line-2);border-radius:8px;padding:8px;margin-bottom:6px;background:#fbfcfa">
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
-              <span style="font-size:11px;color:var(--ink-2);flex:1">粘贴图上全部标注</span>
-              <button class="btn" id="nsSample" style="padding:1px 6px;font-size:10.5px">示例</button>
-              <button class="btn" id="nsClose" style="padding:1px 6px;font-size:10.5px">关闭</button>
+          <div id="nsPanel" style="display:none;border:1px solid var(--line-2);border-radius:var(--r-box);padding:var(--sp-2);margin-bottom:var(--sp-2);background:var(--panel)">
+            <div style="display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-2)">
+              <span style="font-size:var(--fs-aux);color:var(--ink-2);flex:1">粘贴图上全部标注</span>
+              <button class="btn" id="nsSample" style="padding:0 var(--sp-2);font-size:var(--fs-aux)">示例</button>
+              <button class="btn" id="nsClose" style="padding:0 var(--sp-2);font-size:var(--fs-aux)">关闭</button>
             </div>
             <textarea id="nsInput" rows="3" placeholder="ø80 ø52 ø38 ø30 ø20 ø14 2×ø12 R15 R16 14 21 30 44 65"
-              style="width:100%;font-size:11.5px;font-family:inherit;padding:5px 7px;border:1px solid var(--line-2);border-radius:6px;resize:vertical;outline:none"></textarea>
-            <div style="display:flex;gap:5px;margin-top:5px">
-              <button class="btn primary" id="nsRun" style="flex:1;font-size:11.5px">识别</button>
-              <button class="btn" id="nsApply" style="flex:1;font-size:11.5px" disabled>填入所选</button>
+              style="width:100%;font-size:var(--fs-ctrl);font-family:inherit;padding:var(--sp-1) var(--sp-2);border:1px solid var(--line-2);border-radius:var(--r-ctrl);resize:vertical;outline:none"></textarea>
+            <div style="display:flex;gap:var(--sp-1);margin-top:var(--sp-1)">
+              <button class="btn primary" id="nsRun" style="flex:1;font-size:var(--fs-ctrl)">识别</button>
+              <button class="btn" id="nsApply" style="flex:1;font-size:var(--fs-ctrl)" disabled>填入所选</button>
             </div>
-            <div class="hint" style="margin-top:4px;font-size:10px;line-height:1.5">支持 ø 直径 / R 半径 / 2×ø 计数孔 / 纯数字。两个不同的 R 会分成左右耳。填 0 表示不做该特征。</div>
-            <div id="nsResult" style="margin-top:6px;max-height:320px;overflow-y:auto"></div>
+            <div class="hint" style="margin-top:var(--sp-1);font-size:var(--fs-aux);line-height:1.5">支持 ø 直径 / R 半径 / 2×ø 计数孔 / 纯数字。两个不同的 R 会分成左右耳。填 0 表示不做该特征。</div>
+            <div id="nsResult" style="margin-top:var(--sp-2);max-height:320px;overflow-y:auto"></div>
           </div>
           <button class="btn primary" id="dpToParams" type="button" style="width:100%">下一步：核对参数</button>
         </div>
 
         <div id="dpStep2" style="display:none">
-          <div class="row" style="gap:6px;margin-bottom:6px">
-            <label style="width:44px;font-size:11.5px">模板</label>
-            <select id="dpTemplate" style="flex:1;font-size:11.5px"></select>
+          <div class="row" style="gap:var(--sp-2);margin-bottom:var(--sp-2)">
+            <label style="width:48px;font-size:var(--fs-ctrl)">模板</label>
+            <select id="dpTemplate" style="flex:1;font-size:var(--fs-ctrl)"></select>
           </div>
-          <div class="hint" id="dpDesc" style="margin:0 0 8px;font-size:10.5px">按底座、立柱、顶套、孔、槽分组。填 0 表示不做这个特征。也可选「通用特征组合」自由声明特征链。</div>
-          <div id="dpGenericBar" style="display:none;gap:5px;margin-bottom:6px;flex-wrap:wrap">
-            <select id="dpAddFeatureKind" style="flex:1;min-width:120px;font-size:11.5px" title="添加特征"></select>
-            <button class="btn" id="dpAddFeature" type="button" style="font-size:11.5px">添加特征</button>
-            <button class="btn" id="dpSampleBracket" type="button" style="font-size:11.5px" title="多特征支架样例">支架样例</button>
+          <div class="hint" id="dpDesc" style="margin:0 0 var(--sp-2);font-size:var(--fs-aux)">按底座、立柱、顶套、孔、槽分组。填 0 表示不做这个特征。也可选「通用特征组合」自由声明特征链。</div>
+          <div id="dpGenericBar" style="display:none;gap:var(--sp-1);margin-bottom:var(--sp-2);flex-wrap:wrap">
+            <select id="dpAddFeatureKind" style="flex:1;min-width:120px;font-size:var(--fs-ctrl)" title="添加特征"></select>
+            <button class="btn" id="dpAddFeature" type="button" style="font-size:var(--fs-ctrl)">添加特征</button>
+            <button class="btn" id="dpSampleBracket" type="button" style="font-size:var(--fs-ctrl)" title="多特征支架样例">支架样例</button>
           </div>
-          <div id="dpForm" style="padding-right:2px"></div>
-          <div style="display:flex;gap:5px;margin-top:4px">
+          <div id="dpForm"></div>
+          <div style="display:flex;gap:var(--sp-1);margin-top:var(--sp-1)">
             <button class="btn" id="dpBackNotes" type="button">上一步</button>
             <button class="btn" id="dpReset" type="button">重置</button>
             <button class="btn primary" id="dpToPreview" type="button" style="flex:1">下一步：预览</button>
@@ -779,10 +842,10 @@
         </div>
 
         <div id="dpStep3" style="display:none">
-          <div class="hint" style="margin:0 0 6px;font-size:10.5px;line-height:1.5">外形按长 X × 宽 Z × 高 Y。和参数一致后再生成。</div>
-          <pre id="dpPreview" style="margin:0 0 6px;padding:6px 8px;background:#f6f8f6;border:1px solid var(--line-2);border-radius:6px;font-size:10.5px;line-height:1.5;color:var(--ink-2);white-space:pre-wrap;min-height:48px">—</pre>
-          <div class="hint" id="dpLiveHint" style="margin:0 0 6px;font-size:10px;color:var(--ink-3)">改参数时画布上会显示半透明三维预览。</div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <div class="hint" style="margin:0 0 var(--sp-2);font-size:var(--fs-aux);line-height:1.5">外形按长 X × 宽 Z × 高 Y。和参数一致后再生成。</div>
+          <pre id="dpPreview" style="margin:0 0 var(--sp-2);padding:var(--sp-2);background:var(--raised);border:1px solid var(--line-2);border-radius:var(--r-ctrl);font-size:var(--fs-aux);line-height:1.5;color:var(--ink-2);white-space:pre-wrap;min-height:48px">—</pre>
+          <div class="hint" id="dpLiveHint" style="margin:0 0 var(--sp-2);font-size:var(--fs-aux);color:var(--ink-3)">改参数时画布上会显示半透明三维预览。</div>
+          <div style="display:flex;gap:var(--sp-1);flex-wrap:wrap">
             <button class="btn" id="dpBackParams" type="button">返回改参数</button>
             <button class="btn primary" id="dpGenerate" type="button" style="flex:1">更新此模型</button>
             <button class="btn" id="dpGenerateNew" type="button" style="flex:1">另存为新物体</button>
@@ -790,38 +853,232 @@
         </div>
       </section>
 
-      <!-- 形体库：随右侧面板一起滚动 -->
-      <section class="sec" id="secLib" style="border-bottom:0">
+      <!-- 形体库：随左侧面板一起滚动 -->
+      <section class="sec" id="secLib">
         <h4><span class="n">8</span>形体库</h4>
         <div class="shapes" id="shapeLib"></div>
       </section>
     </div>
   </aside>
+  <div id="panelGrip" title="拖动调整面板宽度，双击恢复默认"></div>
+
+  <!-- ============ 右列：画布 ============ -->
+  <div class="left">
+    <div class="topbar">
+      <div class="logo">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1D4F91" stroke-width="1.5">
+          <path d="M12 2.6 21 7.3v9.4L12 21.4 3 16.7V7.3z"/>
+          <path d="M3 7.3 12 12l9-4.7M12 12v9.4"/>
+        </svg>
+        <div>
+          <b>工程制图建模台</b>
+          <span>布尔建模 · 三视图 · 由视图建形</span>
+        </div>
+      </div>
+      <div class="tabs" id="tabs">
+        <button data-tab="model" class="on">建模</button>
+        <button data-tab="views">三视图</button>
+        <button data-tab="from">由视图建形</button>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn install-btn" id="installBtn" style="display:none" title="安装为桌面应用">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round"
+          style="vertical-align:-3px;margin-right:var(--sp-1)">
+          <path d="M12 3v12M7 11l5 5 5-5M4 21h16"/>
+        </svg>安装
+      </button>
+    </div>
+
+    <!-- 建模工具栏 -->
+    <div class="actions" id="barModel">
+      <button class="btn" id="importMeshBtn" title="导入封闭 STL 或 OBJ 三角网格">导入 STL / OBJ</button>
+      <select id="modelUpAxis" title="导入模型文件的上方向" aria-label="导入模型的上方向"><option value="y">Y 向上</option><option value="z">Z 向上</option></select>
+      <input id="modelFileInput" type="file" accept=".stl,.obj,.glb,model/stl,model/gltf-binary,application/sla,text/plain" hidden>
+      <button class="btn" id="exportStlBtn" title="导出当前选中物体为 STL">导出 STL</button>
+      <button class="btn" id="exportObjBtn" title="导出当前选中物体为 OBJ">导出 OBJ</button>
+      <button class="btn" id="douyinExportBtn" title="生成抖音竖屏素材：36 帧转台 ZIP、透明 4K 等轴测图、自动标注卡">抖音素材</button>
+      <button class="btn" id="saveProjectBtn" title="保存当前工程项目">保存项目</button>
+      <button class="btn" id="loadProjectBtn" title="打开工程项目">打开项目</button>
+      <button class="btn" id="inspectModelBtn" title="检查当前模型的尺寸和网格状态">模型检查</button>
+      <button class="btn" id="measureModelBtn" title="测量并设置选中模型的目标尺寸">尺寸测量</button>
+      <input id="projectFileInput" type="file" accept=".drawing,.json,application/json" hidden>
+      <label class="check" style="margin:0 0 0 4px;white-space:nowrap"><input type="checkbox" id="clickSound" checked>点击音效</label>
+      <input type="range" id="clickVolume" min="0" max="100" value="65" step="5" title="点击音效音量" aria-label="点击音效音量" style="width:76px;vertical-align:middle;margin-left:var(--sp-1)">
+      <select id="sampleSel">
+        <option value="">载入示例…</option>
+        <option value="cone">圆锥 + 圆柱孔 + 切块</option>
+        <option value="block">带孔方块</option>
+        <option value="bracket">L 形支架</option>
+        <option value="frustum">圆台 + 通孔</option>
+      </select>
+      <button class="btn icon" id="undoBtn" title="撤销" aria-label="撤销"></button>
+      <button class="btn icon" id="redoBtn" title="重做" aria-label="重做"></button>
+      <button class="btn" id="boolPickBtn" title="在画布上点 A（被修改）再点 B（工具），浮条选并/差/交">画布布尔</button>
+      <button class="btn" id="clearBtn">清空模型</button>
+      <button class="btn" id="howBtn">帮助</button>
+      <button class="btn icon" id="prefsBtn" title="偏好与示例：音效、音量、载入示例" aria-label="偏好与示例"></button>
+    </div>
+
+    <!-- 三视图工具栏 -->
+    <div class="actions" id="barViews" style="display:none">
+      <span class="hint" style="padding:0;font-size:var(--fs-ctrl)">工程图纸：投影法、图幅、标题栏和剖切符号均可调整</span>
+      <select id="projectionMode" title="投影法"><option value="first">第一角法</option><option value="third">第三角法</option></select>
+      <select id="frontDir" title="主视图方向">
+        <option value="-z">主视：从前向后</option>
+        <option value="+z">主视：从后向前</option>
+        <option value="-x">主视：从左向右</option>
+        <option value="+x">主视：从右向左</option>
+      </select>
+      <select id="sideView" title="侧视图方向">
+        <option value="left">左视图</option>
+        <option value="right">右视图</option>
+      </select>
+      <label class="check"><input type="checkbox" id="mirrorProj">镜像投影</label>
+      <select id="layoutMode" title="视图布局">
+        <option value="first">第一角布局</option>
+        <option value="third">第三角布局</option>
+        <option value="custom">自定义布局</option>
+      </select>
+      <select id="sheetSize" title="图幅"><option value="A4">A4</option><option value="A3">A3</option><option value="A2">A2</option><option value="A1">A1</option></select>
+      <label class="check"><input type="checkbox" id="sheetFrame" checked>图框</label>
+      <button class="btn" id="titleBlockBtn" title="填写零件名称、图号、材料、比例等标题栏信息">标题栏…</button>
+      <button class="btn" id="sheetPreviewBtn" title="预览整张图纸（含图框与标题栏），标题栏格可直接点击编辑">图纸预览</button>
+      <button class="btn" id="exportViewsBtn" title="将三视图导出为 SVG 图片">导出三视图</button>
+      <button class="btn" id="exportDxfBtn" title="将三视图导出为 DXF，可在 AutoCAD / 中望 / CAXA 里打开">导出 DXF</button>
+      <button class="btn" id="exportPdfBtn" title="将整张图纸（图框+标题栏+真比例）导出为 PDF">导出 PDF</button>
+      <input id="dxfFileInput" type="file" accept=".dxf" hidden>
+    </div>
+
+    <!-- 由视图建形工具栏 -->
+    <div class="actions" id="barFrom" style="display:none">
+      <button class="btn primary" id="buildBtn">由三视图建形</button>
+      <button class="btn" id="importDxfBtn" title="导入 DXF 轮廓到草图并建形">导入 DXF</button>
+      <button class="btn" id="clearDraw">清空草图</button>
+      <button class="btn" id="coneBtn" title="画一个带孔的板作为示例">示例：带孔板</button>
+      <label style="font-size:var(--fs-ctrl)">尺寸类型</label><select id="dimensionType"><option value="reference">参考尺寸</option><option value="driving">驱动尺寸</option><option value="locked">锁定约束</option></select>
+      <button class="btn" id="addSketchDimensionBtn" title="选中边则加线长；选中圆则加直径">添加尺寸</button>
+      <button class="btn" id="addCircleDiameterBtn" title="对选中圆添加直径驱动尺寸">直径</button>
+      <button class="btn" id="addCircleRadiusBtn" title="对选中圆添加半径驱动尺寸">半径</button>
+      <button class="btn" id="constrainHorizontalBtn">水平</button><button class="btn" id="constrainVerticalBtn">垂直</button>
+      <button class="btn" id="constrainConcentricBtn" title="两圆同心：先选一圆，再点另一圆后点此按钮">同心</button>
+      <button class="btn" id="linkViewHeightBtn" title="把主视与左视的同向高度尺寸联动">三视高度联动</button>
+      <button class="btn" id="toggleConstraintsBtn">隐藏约束</button>
+      <select id="solverPerfMode" title="求解范围"><option value="incremental">增量</option><option value="full">全量参考</option></select>
+      <select id="sketchTool" title="草图工具"><option value="polyline">折线</option><option value="arc">圆弧</option><option value="rectangle">矩形</option><option value="centerRect">中心矩形</option><option value="circle">圆</option><option value="polygon">正多边形</option></select>
+      <button class="btn" id="deleteSketchElementBtn">删除选中要素</button>
+      <span class="hint" id="solverStatus">自由度 — · 约束 —</span>
+      <label class="check"><input type="checkbox" id="sketchSnap" checked>吸附</label>
+      <label class="check"><input type="checkbox" id="autoRebuild">自动更新模型</label>
+    </div>
+
+    <!-- 草图编辑运算 -->
+    <div class="actions" id="barSketchOps" style="display:none">
+      <span class="hint" style="padding:0;font-size:var(--fs-ctrl)">草图运算（先点选顶点或边）</span>
+      <input type="number" id="opChamfer" value="5" step="0.5" min="0.5" aria-label="倒角距离" title="倒角距离" style="width:56px">
+      <button class="btn" id="applyChamferBtn">倒角</button>
+      <input type="number" id="opFillet" value="6" step="0.5" min="0.5" aria-label="圆角半径" title="圆角半径" style="width:56px">
+      <button class="btn" id="applyFilletBtn">圆角</button>
+      <button class="btn" id="applyTrimBtn" title="删除选中边，相邻两边连成一条">修剪</button>
+      <input type="number" id="opExtend" value="5" step="0.5" min="0.5" aria-label="延伸距离" title="延伸距离" style="width:56px">
+      <button class="btn" id="applyExtendBtn">延伸</button>
+      <input type="number" id="opOffset" value="5" step="0.5" aria-label="偏移距离，负数向内" title="偏移距离，负数向内" style="width:64px">
+      <button class="btn" id="applyOffsetBtn">偏移</button>
+      <button class="btn" id="applyMirrorBtn" title="关于视图竖直中线镜像">镜像</button>
+      <select id="arrayMode" title="阵列方式"><option value="linear">线性</option><option value="circular">圆周</option></select>
+      <input type="number" id="opArrayCount" value="3" step="1" min="2" max="24" aria-label="阵列数量" title="阵列数量" style="width:56px">
+      <input type="number" id="opArraySpacing" value="20" step="1" aria-label="线性阵列间距" title="线性阵列间距" style="width:64px">
+      <button class="btn" id="applyArrayBtn">阵列</button>
+    </div>
+
+    <div class="hint" id="sketchHint">在左侧三个框里点击绘制封闭轮廓；Shift+拖动顶点可局部编辑。外轮廓内的闭合轮廓识别为孔。</div>
+
+    <div class="chips" id="chipsModel">
+      <button class="chip on" data-tool="select">选择</button>
+      <select id="selModeSel" title="选择对象类型" aria-label="选择对象类型">
+        <option value="object">整体</option>
+        <option value="face">面</option>
+        <option value="edge">边</option>
+        <option value="vertex">点</option>
+      </select>
+      <select id="selFilterSel" title="选择过滤器" aria-label="选择过滤器">
+        <option value="all">不过滤</option>
+        <option value="visible">仅可见</option>
+        <option value="box">长方体</option>
+        <option value="cylinder">圆柱</option>
+        <option value="import">导入件</option>
+      </select>
+      <label class="check"><input type="checkbox" id="pierceSel">穿透选择</label>
+      <label class="check"><input type="checkbox" id="handlesOn" checked>手柄</label>
+      <button class="chip" data-tool="move">移动</button>
+      <button class="chip" data-tool="moveY">Y 轴移动</button>
+      <button class="chip" data-tool="moveDown">向下移动</button>
+      <button class="chip" data-tool="rotate">旋转</button>
+      <button class="chip" data-tool="scale">缩放</button>
+      <button class="chip" data-cam="iso">立体</button>
+      <button class="chip" data-cam="front">主视</button>
+      <button class="chip" data-cam="left">左视</button>
+      <button class="chip" data-cam="top">俯视</button>
+    </div>
+
+    <!-- 画布区 -->
+    <div class="stage" id="stage">
+      <canvas id="gl"></canvas>
+      <svg class="axiswidget" width="46" height="46" viewBox="0 0 46 46" id="axisWidget"></svg>
+      <div id="boot">
+        <div class="boot-box">
+          <div class="boot-title">正在加载几何内核</div>
+          manifold-3d · WASM 约 530 KB
+        </div>
+      </div>
+      <div id="emptyState" style="display:none">
+        <div class="es-card">
+          <div class="es-title">从这开始</div>
+          <div class="es-btns">
+            <button class="btn primary" id="esAdd">加一个形体</button>
+            <button class="btn" id="esImport">导入 STL / OBJ</button>
+            <button class="btn" id="esDrawing">照图纸建（填尺寸）</button>
+          </div>
+          <div class="es-hint">也可以按 F1 看全部快捷键</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="statusbar">
+      <span class="dot"></span>
+      <span id="statusMain">就绪</span>
+      <span class="hint" id="hintModel">拖动旋转视角 · 点击选中物体 · S 缩放 / G 移动 / R 旋转 · 1 主视图 / 2 左视图 / 3 俯视图</span>
+      <span class="hint" id="importHint">支持导入封闭 STL/OBJ/GLB；带标注的工程图请用左侧「从图纸参数建模」。</span>
+      <span class="sb-dims" id="statusDims">—</span>
+    </div>
+  </div>
+
+
 </div>
 
 
 <!-- 新手引导 -->
-<div id="onboard" style="position:fixed;right:18px;bottom:18px;width:308px;background:#fff;border:1px solid var(--line-2);border-radius:10px;box-shadow:0 8px 24px rgba(38,51,44,.14);padding:14px 16px;z-index:60;display:none">
-  <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-    <strong style="font-size:13px">三步上手</strong>
-    <span id="obStep" style="font-size:11px;color:var(--ink-3)">1 / 3</span>
-    <button class="btn" id="obSkip" style="margin-left:auto;padding:1px 7px;font-size:11px">跳过</button>
+<div id="onboard">
+  <div class="ob-head">
+    <strong>三步上手</strong>
+    <span id="obStep">1 / 3</span>
+    <button class="btn" id="obSkip">跳过</button>
   </div>
-  <div id="obBody" style="font-size:12px;line-height:1.65;color:var(--ink-2);min-height:56px"></div>
-  <div style="display:flex;gap:6px;margin-top:10px">
-    <button class="btn" id="obPrev" style="flex:1;font-size:12px">上一步</button>
-    <button class="btn primary" id="obNext" style="flex:1;font-size:12px">下一步</button>
+  <div id="obBody"></div>
+  <div class="ob-foot">
+    <button class="btn" id="obPrev">上一步</button>
+    <button class="btn primary" id="obNext">下一步</button>
   </div>
 </div>
 
 <!-- 快捷键面板 -->
-<div id="shortcuts" style="position:fixed;inset:0;background:rgba(24,32,27,.42);z-index:70;display:none;align-items:center;justify-content:center">
-  <div style="background:#fff;border-radius:12px;padding:20px 24px;width:520px;max-height:76vh;overflow:auto">
-    <div style="display:flex;align-items:center;margin-bottom:12px">
-      <strong style="font-size:14px">快捷键</strong>
-      <button class="btn" id="shortcutsClose" style="margin-left:auto;padding:2px 9px;font-size:12px">关闭</button>
+<div id="shortcuts">
+  <div class="sc-dialog">
+    <div class="sc-head">
+      <strong>快捷键</strong>
+      <button class="btn" id="shortcutsClose">关闭</button>
     </div>
-    <div id="shortcutsBody" style="font-size:12.5px;line-height:2;color:var(--ink-2)"></div>
+    <div id="shortcutsBody"></div>
   </div>
 </div>
 
@@ -830,19 +1087,19 @@
   <button class="btn" data-bop="union">并集 ∪</button>
   <button class="btn" data-bop="subtract">差集 −</button>
   <button class="btn" data-bop="intersect">交集 ∩</button>
-  <button class="btn" id="boolSwap" title="交换 A/B">⇄</button>
+  <button class="btn icon" id="boolSwap" title="交换 A/B" aria-label="交换 A/B"></button>
   <button class="btn" id="boolCancel">取消</button>
 </div>
 
 <!-- 偏好弹层：音效/音量/示例从工具栏收纳进来 -->
 <div id="prefsPopover">
-  <h4>偏好与示例<button class="btn" id="prefsClose" style="margin-left:auto;padding:1px 8px;font-size:11px">关闭</button></h4>
+  <h4>偏好与示例<button class="btn" id="prefsClose" style="margin-left:auto;padding:0 var(--sp-2);font-size:var(--fs-aux)">关闭</button></h4>
   <div id="prefsBody"></div>
 </div>
 
 <!-- 标题栏弹层：工具栏不再常驻 7 个输入框 -->
 <div id="tbPopover">
-  <h4>标题栏<button class="btn" id="tbClose" style="margin-left:auto;padding:1px 8px;font-size:11px">关闭</button></h4>
+  <h4>标题栏<button class="btn" id="tbClose" style="margin-left:auto;padding:0 var(--sp-2);font-size:var(--fs-aux)">关闭</button></h4>
   <div class="row"><label>零件名称</label><input id="tbTitle" type="text" maxlength="40"></div>
   <div class="row"><label>图号</label><input id="tbNo" type="text" maxlength="24"></div>
   <div class="row"><label>材料</label><input id="tbMaterial" type="text" maxlength="20"></div>
@@ -876,33 +1133,33 @@
 <script src="hlr.js"></script>
 <script src="dxf.js"></script>
 <!-- 图纸点选：在标注位置点击 → 按附近特征判定参数 -->
-<div id="dgpOverlay" style="position:fixed;inset:0;background:rgba(24,32,27,.58);z-index:85;display:none;align-items:center;justify-content:center">
-  <div style="background:#fff;border-radius:12px;padding:14px 16px;max-width:96vw;max-height:94vh;overflow:auto">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-      <strong style="font-size:13px">在图纸上点选标注</strong>
-      <span class="hint" style="font-size:11px;flex:1">点位置 → 输入数值 → 加入</span>
-      <button class="btn" id="dgpClose" style="padding:2px 10px;font-size:12px">关闭</button>
+<div id="dgpOverlay">
+  <div class="dgp-dialog">
+    <div class="dgp-head">
+      <strong>在图纸上点选标注</strong>
+      <span class="hint">点位置 → 输入数值 → 加入</span>
+      <button class="btn" id="dgpClose">关闭</button>
     </div>
-    <div style="display:flex;gap:6px;margin-bottom:8px">
-      <button class="btn primary" id="dgpPickFile" style="font-size:11.5px">选择图纸图片</button>
+    <div class="dgp-bar">
+      <button class="btn primary" id="dgpPickFile">选择图纸图片</button>
       <input type="file" id="dgpFile" accept="image/*" hidden>
-      <button class="btn" id="dgpApply" style="font-size:11.5px">用这些标记识别</button>
+      <button class="btn" id="dgpApply">用这些标记识别</button>
     </div>
-    <pre id="dgpStatus" style="margin:0 0 8px;padding:6px 9px;background:#f6f8f6;border:1px solid var(--line-2);border-radius:6px;font-size:11px;line-height:1.5;color:var(--ink-2);white-space:pre-wrap;min-height:30px">请选择图纸图片</pre>
-    <div style="display:flex;gap:12px;align-items:flex-start">
-      <div style="flex:0 0 auto">
-        <canvas id="dgpCanvas" style="display:block;cursor:crosshair;border:1px solid var(--line-2);border-radius:6px;max-width:100%"></canvas>
-        <div id="dgpInputBox" style="display:none;margin-top:8px">
-          <div style="display:flex;gap:6px;align-items:center">
-            <label style="font-size:11.5px;white-space:nowrap">该标注值</label>
-            <input id="dgpValue" type="text" placeholder="如 ø52 / R15 / 2×ø12 / 30" style="flex:1;font-size:12px;min-width:160px">
-            <button class="btn primary" id="dgpConfirm" style="font-size:12px">加入</button>
+    <pre id="dgpStatus">请选择图纸图片</pre>
+    <div class="dgp-body">
+      <div class="dgp-left">
+        <canvas id="dgpCanvas"></canvas>
+        <div id="dgpInputBox">
+          <div class="dgp-input-row">
+            <label>该标注值</label>
+            <input id="dgpValue" type="text" placeholder="如 ø52 / R15 / 2×ø12 / 30">
+            <button class="btn primary" id="dgpConfirm">加入</button>
           </div>
-          <div id="dgpNearHint" class="hint" style="margin-top:4px;font-size:10.5px"></div>
+          <div id="dgpNearHint" class="hint"></div>
         </div>
       </div>
-      <div style="flex:0 0 240px;max-height:520px;overflow-y:auto">
-        <div style="font-size:11px;color:var(--ink-2);margin-bottom:5px">已标记</div>
+      <div class="dgp-right">
+        <div class="dgp-list-title">已标记</div>
         <div id="dgpList"></div>
       </div>
     </div>
@@ -910,16 +1167,16 @@
 </div>
 
 <!-- DashScope 密钥只通过桌面桥加密保存，页面不会持久化或回显 Key -->
-<div id="aiKeyDialog" role="dialog" aria-modal="true" aria-labelledby="aiKeyTitle" style="position:fixed;inset:0;background:rgba(24,32,27,.42);z-index:95;display:none;align-items:center;justify-content:center">
-  <div style="background:var(--panel,#fff);color:var(--ink);border:1px solid var(--line-2);border-radius:12px;padding:18px;width:360px;max-width:90vw;box-shadow:0 12px 36px rgba(0,0,0,.2)">
-    <div style="display:flex;align-items:center;margin-bottom:10px">
-      <strong id="aiKeyTitle" style="font-size:14px;flex:1">设置 DashScope Key</strong>
-      <button class="btn" id="aiKeyClose" style="padding:2px 9px;font-size:12px">关闭</button>
+<div id="aiKeyDialog" role="dialog" aria-modal="true" aria-labelledby="aiKeyTitle">
+  <div class="aikey-dialog">
+    <div class="aikey-head">
+      <strong id="aiKeyTitle">设置 DashScope Key</strong>
+      <button class="btn" id="aiKeyClose">关闭</button>
     </div>
-    <div class="hint" style="margin-bottom:8px;line-height:1.6">用于调用 qwen-vl-max 识别你选择的图纸。Key 由 Windows 加密保存在本机，不会显示在界面或日志中。</div>
-    <input id="aiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-label="DashScope API Key" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line-2);border-radius:6px;background:var(--panel,#fff);color:var(--ink);font-size:12px">
-    <div id="aiKeyStatus" role="status" class="hint" style="margin-top:8px;min-height:18px;line-height:1.5"></div>
-    <button class="btn primary" id="aiKeySave" style="width:100%;margin-top:10px">加密保存</button>
+    <div class="hint">用于调用 qwen-vl-max 识别你选择的图纸。Key 由 Windows 加密保存在本机，不会显示在界面或日志中。</div>
+    <input id="aiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-label="DashScope API Key">
+    <div id="aiKeyStatus" role="status" class="hint"></div>
+    <button class="btn primary" id="aiKeySave">加密保存</button>
   </div>
 </div>
 
@@ -934,6 +1191,7 @@
 <script src="tutorial.js"></script>
 <script src="dxf-import.js"></script>
 <script src="theme.js"></script>
+<script src="motion.js"></script>
 <script>
   // 启动动画（首次打开时播）
   if (window.Splash) { document.addEventListener("DOMContentLoaded", function () { Splash.play(); }); }

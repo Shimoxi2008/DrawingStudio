@@ -22,7 +22,7 @@
 
   if (global.Icons && global.Icons.version) return;
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.3.0';
   var SIZE = 16;
   var STROKE = 1.5;
 
@@ -36,11 +36,28 @@
      --------------------------------------------------------------- */
   var BODY = {
 
+    /* ---- 补齐：原先用字符当图标的几处 ---- */
+    settings:
+      '<circle cx="12" cy="12" r="3"/>' +
+      '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+
+    swap:
+      '<path d="M7 4v16"/><path d="m3 8 4-4 4 4"/>' +
+      '<path d="M17 20V4"/><path d="m21 16-4 4-4-4"/>',
+
+    arrowUp:
+      '<path d="M12 20V5"/><path d="m5.5 11.5 6.5-6.5 6.5 6.5"/>',
+
+    arrowDown:
+      '<path d="M12 4v15"/><path d="m5.5 12.5 6.5 6.5 6.5-6.5"/>',
+
+    close:
+      '<path d="M6 6l12 12"/><path d="M18 6 6 18"/>',
+
     /* ---- 通用线性图标 ---- */
     import:
       '<path d="M12 3v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/>' +
       '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
-
     export:
       '<path d="M12 14V3"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/>' +
       '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
@@ -244,7 +261,26 @@
       '<circle cx="8.3" cy="18.41" r="1.9" fill="currentColor" stroke="none"/>' +
       '<circle cx="4.6" cy="12" r="1.9" fill="currentColor" stroke="none"/>' +
       '<circle cx="8.3" cy="5.59" r="1.9" fill="currentColor" stroke="none"/>' +
-      '<circle cx="15.7" cy="5.59" r="1.9" fill="currentColor" stroke="none"/>'
+      '<circle cx="15.7" cy="5.59" r="1.9" fill="currentColor" stroke="none"/>',
+
+    /* ---- 左栏分区标题 ---- */
+    /* 工程特征：一块板 + 一个孔 + 孔中心的点划线（制图里就是这样标孔的） */
+    feature:
+      '<path d="M4.6 5.1A1.6 1.6 0 0 1 6.2 3.5h11.6a1.6 1.6 0 0 1 1.6 1.6v13.8a1.6 1.6 0 0 1-1.6 1.6H6.2a1.6 1.6 0 0 1-1.6-1.6z"/>' +
+      '<circle cx="12" cy="12" r="3.2"/>' +
+      '<path d="M12 6.2v2.5" stroke-dasharray="1.4 1.4"/>' +
+      '<path d="M12 15.3v2.5" stroke-dasharray="1.4 1.4"/>',
+
+    /* 形体库：四个格子，方 / 圆 / 三角 / 方，读作「一堆基本体」 */
+    shapes:
+      '<rect x="3.6" y="3.6" width="7" height="7" rx="1.2"/>' +
+      '<circle cx="17" cy="7.1" r="3.5"/>' +
+      '<path d="M7.1 13.6 10.7 20.4H3.5z"/>' +
+      '<rect x="13.6" y="13.6" width="7" height="7" rx="1.2"/>',
+
+    /* 修复：扳手。repair 那个是警告三角，读作「出错了」，不是「去修」 */
+    wrench:
+      '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'
   };
 
   /* 按钮 id → 图标名 */
@@ -261,6 +297,8 @@
     redoBtn: 'redo',
     clearBtn: 'trash',
     howBtn: 'help',
+    prefsBtn: 'settings',          /* 偏好与示例 */
+    boolSwap: 'swap',              /* 布尔浮条：交换 A/B */
     recoverBtn: 'restore',          /* app.js 运行时追加的「恢复备份」 */
 
     /* 三视图 */
@@ -290,7 +328,7 @@
   };
 
   /* 纯图标按钮（文字以 title / aria-label 保留） */
-  var ICON_ONLY = { undoBtn: 1, redoBtn: 1 };
+  var ICON_ONLY = { undoBtn: 1, redoBtn: 1, prefsBtn: 1, boolSwap: 1 };
 
   /* chip 按钮 → 图标名 */
   var BY_TOOL = {
@@ -377,9 +415,109 @@
     return true;
   }
 
+  /* 给一个已注入图标的按钮换图标（特征树里的 ↑ ↓ × 这类动态按钮） */
+  function setIcon(el, name) {
+    if (!el || !BODY[name]) return false;
+    var old = el.querySelector('svg[data-icon]');
+    if (!old) return false;
+    if (old.getAttribute('data-icon') === name) return true;
+    var s = makeSvg(name);
+    if (!s) return false;
+    if (old.parentNode) old.parentNode.replaceChild(s, old);
+    el.setAttribute('data-icon-name', name);
+    return true;
+  }
+
+  /* 特征树行的四个小按钮：id 是运行时生成的，靠 data-act 找 */
+  var TREE_ACTS = { up: 'arrowUp', down: 'arrowDown', del: 'close' };
+  function injectTreeIcons(root) {
+    var host = root || document;
+    var btns = host.querySelectorAll ? host.querySelectorAll('.ftRow button[data-act]') : [];
+    var n = 0;
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      var name = TREE_ACTS[b.getAttribute('data-act')];
+      if (!name) continue;
+      if (b.querySelector('svg[data-icon]')) { n++; continue; }
+      var s = makeSvg(name);
+      if (!s) continue;
+      s.style.marginRight = '0';
+      b.textContent = '';
+      b.appendChild(s);
+      b.setAttribute('data-icon-name', name);
+      b.style.display = 'inline-flex';
+      b.style.alignItems = 'center';
+      b.style.justifyContent = 'center';
+      n++;
+    }
+    return n;
+  }
+
+  /* 物体列表的「显示/隐藏」眼睛 */
+  function injectEyeIcons(root) {
+    var host = root || document;
+    var eyes = host.querySelectorAll ? host.querySelectorAll('.obj .eye') : [];
+    var n = 0;
+    for (var i = 0; i < eyes.length; i++) {
+      var e = eyes[i];
+      var name = e.getAttribute('data-eye') === 'off' ? 'eyeoff' : 'eye';
+      var old = e.querySelector('svg[data-icon]');
+      if (old) { if (old.getAttribute('data-icon') === name) { n++; continue; } }
+      var s = makeSvg(name);
+      if (!s) continue;
+      s.style.marginRight = '0';
+      e.textContent = '';
+      e.appendChild(s);
+      e.setAttribute('data-icon-name', name);
+      n++;
+    }
+    return n;
+  }
+
+  /* 左栏八块分区的图标：一块一个，展开时转强调色。
+     原来八块标题只有文字，折叠起来全是同样的一行字，只能靠读字认功能。 */
+  var SEC_ICONS = {
+    secTransform: 'move',
+    secObj: 'cube',
+    secBool: 'union',
+    secCut: 'section',
+    secRepair: 'wrench',
+    secFeature: 'feature',
+    secDrawing: 'file',
+    secLib: 'shapes'
+  };
+
+  function injectSecIcons(root) {
+    var host = root || document;
+    var secs = host.querySelectorAll ? host.querySelectorAll('#rightPanel .sec') : [];
+    var n = 0;
+    for (var i = 0; i < secs.length; i++) {
+      var h = secs[i].querySelector('h4');
+      if (!h) continue;
+      var name = SEC_ICONS[secs[i].id];
+      if (!name) continue;
+      var wrap = h.querySelector('.secIco');
+      if (wrap && wrap.getAttribute('data-icon-name') === name) { n++; continue; }
+      if (!wrap) {
+        wrap = document.createElement('span');
+        wrap.className = 'secIco';
+        wrap.setAttribute('aria-hidden', 'true');
+        h.insertBefore(wrap, h.firstChild);
+      } else {
+        wrap.innerHTML = '';
+      }
+      var s = makeSvg(name);
+      if (!s) continue;
+      s.style.marginRight = '0';
+      wrap.appendChild(s);
+      wrap.setAttribute('data-icon-name', name);
+      n++;
+    }
+    return n;
+  }
+
   function injectAll() {
     var n = 0, el;
-
     for (var id in BY_ID) {
       if (!Object.prototype.hasOwnProperty.call(BY_ID, id)) continue;
       el = document.getElementById(id);
@@ -396,6 +534,10 @@
         if (apply(el, BY_CAM[el.dataset.cam], only)) n++;
       }
     }
+
+    n += injectTreeIcons();
+    n += injectEyeIcons();
+    n += injectSecIcons();
     return n;
   }
 
@@ -423,7 +565,7 @@
   }
 
   /* app.js 会改写个别按钮的文字（清空模型 / 隐藏约束 / 运行时追加按钮），
-     监听工具栏，图标被冲掉时补回。 */
+     也会整块重建物体列表和特征树，图标被冲掉时补回。 */
   var observer = null;
   function watch() {
     if (observer || !global.MutationObserver) return;
@@ -437,6 +579,11 @@
       var el = document.getElementById(BARS[i]);
       if (el) observer.observe(el, { childList: true, subtree: true });
     }
+    /* 动态列表：物体列表 / 特征树 / 形体库 / 特征库 / 修复库 */
+    ['objList', 'featureTreeBox', 'shapeLib', 'featureLib', 'repairLib'].forEach(function (id) {
+      var box = document.getElementById(id);
+      if (box) observer.observe(box, { childList: true, subtree: true });
+    });
   }
 
   function boot() {
@@ -456,6 +603,7 @@
     icons: Object.keys(BODY),
     inject: injectAll,
     refresh: injectAll,
+    setIcon: setIcon,
     get: function (name) { var s = makeSvg(name); return s && s.outerHTML; }
   };
 })(typeof window !== 'undefined' ? window : this);

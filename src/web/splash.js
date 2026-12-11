@@ -60,7 +60,7 @@
     hint.textContent = '点击跳过';
     hint.style.cssText = [
       'position:absolute', 'right:22px', 'bottom:18px',
-      'color:rgba(255,255,255,.55)', 'font-size:12.5px', 'font-family:inherit',
+      'color:rgba(255,255,255,.55)', 'font-size:var(--fs-ctrl, 12px)', 'font-family:inherit',
       'letter-spacing:.4px', 'opacity:0', 'transition:opacity .3s ease',
       'pointer-events:none', 'user-select:none'
     ].join(';');

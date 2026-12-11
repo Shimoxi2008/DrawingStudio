@@ -184,31 +184,32 @@
     if (document.getElementById('cpStyle')) return;
     var css = [
       '#cpOverlay{position:fixed;inset:0;z-index:95;display:flex;align-items:flex-start;justify-content:center;',
-      'padding-top:12vh;background:rgba(20,30,24,.18);',
-      'font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif}',
+      'padding-top:12vh;background:rgba(20,18,14,.18);',
+      'font-family:var(--font,"Noto Sans SC","Microsoft YaHei UI",system-ui,sans-serif)}',
       '#cpOverlay[hidden]{display:none}',
       '#cpDialog{width:480px;max-width:92vw;max-height:70vh;display:flex;flex-direction:column;overflow:hidden;',
-      'background:var(--panel,#F8F9F7);border:1px solid var(--line,#DDE2DD);border-radius:8px;',
-      'box-shadow:var(--sh-3,0 12px 32px rgba(20,30,24,.18))}',
-      '#cpHead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line,#DDE2DD)}',
-      '#cpHead svg{flex:0 0 auto;color:var(--ink-3,#8B958E)}',
+      'background:var(--panel,#FAF8F3);border:1px solid var(--line-2,rgba(26,25,23,.16));border-radius:var(--r-pop,14px);',
+      'box-shadow:var(--sh-3,0 16px 40px rgba(20,18,14,.12))}',
+      '#cpHead{display:flex;align-items:center;gap:var(--sp-2,8px);padding:var(--sp-3,12px);border-bottom:1px solid var(--line,rgba(26,25,23,.08))}',
+      '#cpHead svg{flex:0 0 auto;color:var(--ink-3,#6E685C)}',
       '#cpInput{flex:1;min-width:0;border:0!important;outline:0;background:transparent;box-shadow:none!important;',
-      'padding:2px 0!important;font:inherit;font-size:14px;color:var(--ink,#1E2621)}',
-      '#cpInput::placeholder{color:var(--ink-3,#8B958E)}',
-      '#cpEsc{flex:0 0 auto;font-size:10.5px;color:var(--ink-3,#8B958E);border:1px solid var(--line,#DDE2DD);',
-      'border-radius:4px;padding:1px 5px;line-height:1.5}',
-      '#cpList{overflow:auto;padding:6px;flex:1 1 auto}',
-      '.cpRow{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:6px;cursor:pointer;',
-      'font-size:13px;color:var(--ink,#1E2621);user-select:none}',
+      'padding:var(--sp-1,4px) 0!important;font:inherit;font-size:var(--fs-title,16px);color:var(--ink,#1A1917)}',
+      '#cpInput::placeholder{color:var(--ink-3,#6E685C)}',
+      '#cpEsc{flex:0 0 auto;font-size:var(--fs-aux,11px);color:var(--ink-3,#6E685C);border:1px solid var(--line-2,rgba(26,25,23,.16));',
+      'border-bottom-width:2px;border-radius:var(--r-ctrl,8px);padding:0 var(--sp-2,8px);height:20px;line-height:18px;font-family:var(--mono,ui-monospace,monospace)}',
+      '#cpList{overflow:auto;padding:var(--sp-2,8px);flex:1 1 auto}',
+      '.cpRow{display:flex;align-items:center;gap:var(--sp-2,8px);padding:var(--sp-2,8px) var(--sp-3,12px);border-radius:var(--r-ctrl,8px);cursor:pointer;',
+      'font-size:var(--fs-body,13px);color:var(--ink,#1A1917);user-select:none}',
       '.cpRow .cpLabel{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.cpRow .cpHint{flex:0 0 auto;font-size:10.5px;color:var(--ink-3,#8B958E)}',
-      '.cpRow .cpGrp{flex:0 0 auto;font-size:10.5px;color:var(--ink-3,#8B958E);border:1px solid var(--line,#DDE2DD);',
-      'border-radius:4px;padding:0 4px;line-height:1.6}',
-      '.cpRow.on{background:rgba(44,100,72,.10);box-shadow:inset 2px 0 0 var(--green,#2C6448)}',
-      '.cpRow mark{background:transparent;color:var(--green,#2C6448);font-weight:600}',
-      '.cpEmpty{padding:18px 10px;text-align:center;color:var(--ink-3,#8B958E);font-size:12.5px}',
-      '#cpFoot{display:flex;align-items:center;gap:12px;padding:6px 12px;border-top:1px solid var(--line,#DDE2DD);',
-      'font-size:10.5px;color:var(--ink-3,#8B958E)}',
+      '.cpRow .cpHint{flex:0 0 auto;font-size:var(--fs-aux,11px);color:var(--ink-3,#6E685C)}',
+      '.cpRow .cpGrp{flex:0 0 auto;font-size:var(--fs-aux,11px);color:var(--ink-3,#6E685C);border:1px solid var(--line,rgba(26,25,23,.08));',
+      'border-radius:var(--r-ctrl,8px);padding:0 var(--sp-2,8px);line-height:1.8}',
+      '.cpRow.on{background:var(--sel-bg,#E4ECF8);box-shadow:inset 2px 0 0 var(--accent,#1D4F91)}',
+      '.cpRow mark{background:transparent;color:var(--accent,#1D4F91);font-weight:500}',
+      '.cpEmpty{padding:var(--sp-6,24px) var(--sp-3,12px);text-align:center;color:var(--ink-3,#6E685C);font-size:var(--fs-ctrl,12px)}',
+      '#cpFoot{display:flex;align-items:center;gap:var(--sp-3,12px);padding:var(--sp-2,8px) var(--sp-3,12px);border-top:1px solid var(--line,rgba(26,25,23,.08));',
+      'font-size:var(--fs-aux,11px);color:var(--ink-3,#6E685C)}',
+      '#cpFoot kbd{margin-right:2px;min-width:18px;height:18px;line-height:16px;padding:0 4px;font-size:10px}',
       '#cpFoot .cpSp{flex:1 1 auto}'
     ].join('');
     var st = document.createElement('style');
@@ -258,7 +259,7 @@
 
     var foot = document.createElement('div');
     foot.id = 'cpFoot';
-    foot.innerHTML = '<span>↑↓ 选择</span><span>↵ 执行</span><span>空格 重复上次</span>' +
+    foot.innerHTML = '<span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>↵</kbd> 执行</span><span><kbd>空格</kbd> 重复上次</span>' +
       '<span class="cpSp"></span><span id="cpCount"></span>';
     countEl = foot.querySelector('#cpCount');
 

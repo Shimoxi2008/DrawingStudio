@@ -109,20 +109,20 @@
       steps: [
         {
           title: '先把台面清干净',
-          body: '软件启动时会在画布中央放一个示例圆锥。点物体列表里每一项右边的 👁 把它藏起来（有几个点几个）。台面只剩要做的东西，才看得清。',
+          body: '软件启动时会在画布中央放一个示例圆锥。点物体列表里每一项右边的眼睛图标把它藏起来（有几个点几个）。台面只剩要做的东西，才看得清。',
           target: function () { return $('#objList'); },
           check: allHidden,
           skipIf: allHidden
         },
         {
           title: '加一块板',
-          body: '右侧「形体库」里的方块就是建模的起点。点一下「长方体」，画布中央会出现一块方料。',
+          body: '左侧「形体库」里的方块就是建模的起点。点一下「长方体」，画布中央会出现一块方料。',
           target: function () { return shapeByName('长方体'); },
           done: clickStep('#shapeLib .shape', { text: '长方体' }).done
         },
         {
           title: '把板定成 80×60×10',
-          body: '在右侧「变换 → 目标尺寸」三个框里填：长 X = 80，宽 Z = 60，高 Y = 10（毫米）。填完点下面那个按钮，板就被精确缩放到这个尺寸。',
+          body: '在左侧「变换 → 目标尺寸」三个框里填：长 X = 80，宽 Z = 60，高 Y = 10（毫米）。填完点下面那个按钮，板就被精确缩放到这个尺寸。',
           target: function () {
             var row = $('#targetDimX');
             return [row ? row.closest('.row') : null, $('#applyTargetDimsBtn')];
@@ -146,7 +146,7 @@
         },
         {
           title: '告诉软件：板是被改的，圆柱是刀',
-          body: '到右侧「布尔修改器」：目标物体选「长方体」（被留下的那块），工具物体选「圆柱」（切它的刀）。列表里物体多的时候，选最后加的那两条。',
+          body: '到左侧「布尔修改器」：目标物体选「长方体」（被留下的那块），工具物体选「圆柱」（切它的刀）。列表里物体多的时候，选最后加的那两条。',
           target: function () { return $('#secBool'); },
           check: function () {
             var boxes = nameIndexes('#boolTarget', '长方体');
@@ -197,7 +197,7 @@
       steps: [
         {
           title: '先把台面清干净',
-          body: '点物体列表里每一项右边的 👁 把已有物体都藏起来（有几个点几个）。台面干净，后面两块料才不会和它混在一起看。',
+          body: '点物体列表里每一项右边的眼睛图标把已有物体都藏起来（有几个点几个）。台面干净，后面两块料才不会和它混在一起看。',
           target: function () { return $('#objList'); },
           check: allHidden,
           skipIf: allHidden
@@ -292,7 +292,7 @@
       steps: [
         {
           title: '先把台面清干净',
-          body: '点物体列表里每一项右边的 👁 把已有物体都藏起来（有几个点几个）。这个项目要加两个圆，台面上多一个圆锥会看不清哪个是哪个。',
+          body: '点物体列表里每一项右边的眼睛图标把已有物体都藏起来（有几个点几个）。这个项目要加两个圆，台面上多一个圆锥会看不清哪个是哪个。',
           target: function () { return $('#objList'); },
           check: allHidden,
           skipIf: allHidden
@@ -374,43 +374,43 @@
    * 样式
    * ===================================================================*/
   var CSS = [
-    '#tut-ring{position:fixed;pointer-events:none;z-index:80;border-radius:8px;',
-    'box-shadow:0 0 0 2px var(--green,#2f6a4f),0 0 0 7px rgba(47,106,79,.22),0 0 22px rgba(47,106,79,.35);',
-    'transition:all .18s ease;animation:tut-breathe 1.5s ease-in-out infinite}',
-    '@keyframes tut-breathe{0%,100%{box-shadow:0 0 0 2px var(--green,#2f6a4f),0 0 0 7px rgba(47,106,79,.18),0 0 14px rgba(47,106,79,.25)}',
-    '50%{box-shadow:0 0 0 2px var(--green,#2f6a4f),0 0 0 10px rgba(47,106,79,.3),0 0 26px rgba(47,106,79,.45)}}',
-    '@media (prefers-reduced-motion: reduce){#tut-ring{animation:none}}',
-    '#tut-card{position:fixed;left:24px;bottom:80px;width:326px;background:var(--panel,#fff);border:1px solid var(--line-2,#cfd7cc);',
-    'border-radius:12px;box-shadow:0 10px 30px rgba(38,51,44,.18);z-index:82;padding:14px 16px 12px;',
-    'font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;color:var(--ink,#26332c)}',
-    '#tut-card .tut-kicker{font-size:11px;letter-spacing:.6px;color:#8a9a8e;display:flex;align-items:center;gap:6px}',
-    '#tut-card .tut-kicker b{color:var(--green,#2f6a4f);font-weight:600}',
-    '#tut-card h5{font-size:13.5px;margin:6px 0 4px;font-weight:700}',
-    '#tut-card p{font-size:12px;line-height:1.65;color:#5b6b60;margin:0}',
-    '#tut-card .tut-foot{display:flex;gap:6px;margin-top:10px}',
-    '#tut-card .tut-bar{height:3px;border-radius:2px;background:var(--line,#e6ece5);margin-top:10px;overflow:hidden}',
-    '#tut-card .tut-bar i{display:block;height:100%;background:var(--green,#2f6a4f);transition:width .25s}',
-    '.tut-btn{font:inherit;font-size:12px;border:1px solid var(--line-2,#cfd7cc);background:var(--panel,#fff);color:var(--ink,#26332c);',
-    'border-radius:6px;padding:5px 11px;cursor:pointer}',
-    '.tut-btn:hover{border-color:var(--green,#2f6a4f);color:var(--green,#2f6a4f)}',
-    '.tut-btn.primary{background:var(--green,#2f6a4f);border-color:var(--green,#2f6a4f);color:#fff}',
-    '.tut-btn.primary:hover{background:var(--green-deep,#24553f);color:#fff}',
-    '#tut-mask{position:fixed;inset:0;background:rgba(24,32,27,.45);z-index:88;display:flex;',
-    'align-items:center;justify-content:center;font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif}',
-    '#tut-choose{background:var(--panel,#fff);border-radius:14px;width:560px;max-width:92vw;max-height:88vh;overflow:auto;',
-    'padding:22px 24px 18px;box-shadow:0 18px 50px rgba(24,32,27,.3)}',
-    '#tut-choose h3{font-size:16px;margin:0 0 4px}',
-    '#tut-choose .sub{font-size:12px;color:#8a9a8e;margin:0 0 14px}',
-    '.tut-card-row{display:flex;gap:10px;align-items:flex-start;border:1px solid #dfe4dc;border-radius:10px;',
-    'padding:11px 12px;margin-bottom:8px;cursor:pointer;transition:.14s}',
-    '.tut-card-row:hover{border-color:var(--green,#2f6a4f);background:var(--chip,#f6faf7)}',
-    '.tut-card-row .n{width:26px;height:26px;border-radius:50%;background:var(--chip,#e9f1ec);color:var(--green,#2f6a4f);',
-    'display:grid;place-items:center;font-size:12px;font-weight:700;flex:0 0 auto}',
+    /* 高亮环：定位到当前这一步的控件上；发光用 --glow。
+       位置由 rAF 跟随，不加过渡 —— 过渡 top/left/width/height 会在弱机器上抖 */
+    '#tut-ring{position:fixed;pointer-events:none;z-index:80;border-radius:var(--r-box,12px);',
+    'box-shadow:0 0 0 2px var(--accent,#1D4F91),0 0 0 6px var(--glow-soft,rgba(29,79,145,.13)),0 0 20px var(--glow,rgba(29,79,145,.30))}',
+    '#tut-card{position:fixed;left:var(--sp-6,24px);bottom:80px;width:326px;background:var(--panel,#FAF8F3);border:1px solid var(--line-2,rgba(26,25,23,.16));',
+    'border-radius:var(--r-pop,14px);box-shadow:var(--sh-3,0 16px 40px rgba(20,18,14,.12));z-index:82;padding:var(--sp-4,16px);',
+    'font-family:var(--font,"Noto Sans SC","Microsoft YaHei UI",system-ui,sans-serif);color:var(--ink,#1A1917)}',
+    '#tut-card .tut-kicker{font-size:var(--fs-aux,11px);letter-spacing:0;color:var(--ink-3,#6E685C);display:flex;align-items:center;gap:var(--sp-2,8px)}',
+    '#tut-card .tut-kicker b{color:var(--accent,#1D4F91);font-weight:500}',
+    '#tut-card h5{font-size:var(--fs-body,13px);margin:var(--sp-2,8px) 0 var(--sp-1,4px);font-weight:700}',
+    '#tut-card p{font-size:var(--fs-ctrl,12px);line-height:1.7;color:var(--ink-2,#57524A);margin:0}',
+    '#tut-card .tut-foot{display:flex;gap:var(--sp-2,8px);margin-top:var(--sp-3,12px)}',
+    '#tut-card .tut-bar{height:4px;border-radius:2px;background:var(--line,rgba(26,25,23,.08));margin-top:var(--sp-3,12px);overflow:hidden}',
+    '#tut-card .tut-bar i{display:block;height:100%;background:var(--accent,#1D4F91);transition:width .25s cubic-bezier(.22,1,.36,1)}',
+    '.tut-btn{font:inherit;font-size:var(--fs-ctrl,12px);border:1px solid var(--line-2,rgba(26,25,23,.16));background:var(--control,#fff);color:var(--ink,#1A1917);',
+    'border-radius:var(--r-ctrl,8px);height:28px;line-height:26px;padding:0 var(--sp-3,12px);cursor:pointer;',
+    'transition:border-color .14s cubic-bezier(.22,1,.36,1),color .14s cubic-bezier(.22,1,.36,1),background-color .14s cubic-bezier(.22,1,.36,1)}',
+    '.tut-btn:hover{border-color:var(--accent,#1D4F91);color:var(--accent,#1D4F91)}',
+    '.tut-btn.primary{background:var(--accent,#1D4F91);border-color:var(--accent,#1D4F91);color:#fff}',
+    '.tut-btn.primary:hover{background:var(--accent-deep,#163E73);color:#fff}',
+    '#tut-mask{position:fixed;inset:0;background:rgba(20,18,14,.45);z-index:88;display:flex;',
+    'align-items:center;justify-content:center;font-family:var(--font,"Noto Sans SC","Microsoft YaHei UI",system-ui,sans-serif)}',
+    '#tut-choose{background:var(--panel,#FAF8F3);border-radius:var(--r-pop,14px);width:560px;max-width:92vw;max-height:88vh;overflow:auto;',
+    'padding:var(--sp-6,24px);box-shadow:var(--sh-3,0 16px 40px rgba(20,18,14,.12))}',
+    '#tut-choose h3{font-size:var(--fs-title,16px);font-weight:700;margin:0 0 var(--sp-1,4px)}',
+    '#tut-choose .sub{font-size:var(--fs-ctrl,12px);color:var(--ink-3,#6E685C);margin:0 0 var(--sp-4,16px)}',
+    '.tut-card-row{display:flex;gap:var(--sp-3,12px);align-items:flex-start;border:1px solid var(--line-2,rgba(26,25,23,.16));border-radius:var(--r-box,12px);',
+    'padding:var(--sp-3,12px);margin-bottom:var(--sp-2,8px);cursor:pointer;',
+    'transition:border-color .14s cubic-bezier(.22,1,.36,1),background-color .14s cubic-bezier(.22,1,.36,1),box-shadow .2s cubic-bezier(.22,1,.36,1)}',
+    '.tut-card-row:hover{border-color:var(--accent,#1D4F91);background:var(--sel-bg,#E4ECF8);box-shadow:0 4px 16px var(--glow,rgba(29,79,145,.30))}',
+    '.tut-card-row .n{width:28px;height:28px;border-radius:50%;background:var(--sel-bg,#E4ECF8);color:var(--sel-ink,#163E73);',
+    'display:grid;place-items:center;font-size:var(--fs-ctrl,12px);font-weight:500;flex:0 0 auto}',
     '.tut-card-row .t{flex:1;min-width:0}',
-    '.tut-card-row .t b{font-size:13px}',
-    '.tut-card-row .t span{display:block;font-size:11.5px;color:#5b6b60;margin-top:2px}',
-    '.tut-card-row .m{font-size:11px;color:#8a9a8e;white-space:nowrap;padding-top:2px}',
-    '#tut-choose .close-row{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}'
+    '.tut-card-row .t b{font-size:var(--fs-body,13px);font-weight:500}',
+    '.tut-card-row .t span{display:block;font-size:var(--fs-aux,11px);color:var(--ink-2,#57524A);margin-top:var(--sp-1,4px)}',
+    '.tut-card-row .m{font-size:var(--fs-aux,11px);color:var(--ink-3,#6E685C);white-space:nowrap;padding-top:2px}',
+    '#tut-choose .close-row{display:flex;gap:var(--sp-2,8px);justify-content:flex-end;margin-top:var(--sp-2,8px)}'
   ].join('');
 
   /* =====================================================================

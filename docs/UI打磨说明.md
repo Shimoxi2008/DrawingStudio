@@ -1,5 +1,9 @@
 # ui-polish.css 逐条说明
 
+> **历史文档。** 这份写的是某一轮 `ui-polish.css` 的逐条改动（当时的栏位叫「右栏」，内边距还是 16px）。
+> 当前的设计规范以根目录 [`DESIGN.md`](../DESIGN.md) 为准；界面演进过程见 [`CHANGELOG.md`](../CHANGELOG.md)。
+
+
 交付：`D:\OpenMausBot\workspaces\director\drawingstudio-review\app\web\ui-polish.css`（新建，6487 B，99 行，无 BOM，LF，19 条规则）
 未改动：index.html、theme.js、app.js。
 
