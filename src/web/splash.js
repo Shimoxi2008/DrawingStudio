@@ -38,7 +38,7 @@
     el.id = 'splashOverlay';
     el.style.cssText = [
       'position:fixed', 'inset:0', 'z-index:200',
-      'background:#0d1512', 'display:flex', 'align-items:center', 'justify-content:center',
+      'background:#101820', 'display:flex', 'align-items:center', 'justify-content:center',
       'opacity:1', 'transition:opacity .42s ease', 'overflow:hidden'
     ].join(';');
 
@@ -52,7 +52,7 @@
     video.setAttribute('muted', '');
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
-    video.style.cssText = 'max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block';
+    video.style.cssText = 'width:100%;height:100%;object-fit:cover;object-position:center;display:block';
     el.appendChild(video);
 
     const hint = document.createElement('div');

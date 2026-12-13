@@ -94,7 +94,10 @@
     'html[data-theme="dark"] .statusbar{background:var(--panel)}',
     'html[data-theme="dark"] .right{background:var(--panel);border-right-color:var(--line)}',
     /* 分区卡片：深色下 8% 白的描边太淡，卡片边界看不出来，提到 --line-2 */
-    'html[data-theme="dark"] .sec{border-color:var(--line-2)}',
+    'html[data-theme="dark"] .sec{background:#14171C;border-color:var(--line-2)}',
+    'html[data-theme="dark"] .sec h4{background:#1E2229;color:var(--ink)}',
+    'html[data-theme="dark"] .sec:not(.collapsed) h4{background:#252A33;border-bottom-color:var(--line-2)}',
+    'html[data-theme="dark"] .sec h4:hover{background:#2A303A}',
 
     /* 滑块 */
     'html[data-theme="dark"] input[type=range]::-webkit-slider-thumb{border-color:#1A1D23}',

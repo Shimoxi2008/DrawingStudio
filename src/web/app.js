@@ -455,7 +455,7 @@
     document.getElementById('statusDims').textContent =
       `长 ${fmt(round(L, 1))} · 宽 ${fmt(round(W, 1))} · 高 ${fmt(round(H, 1))} mm`;
     const q=document.getElementById('modelQualityReport');
-    if(q){const stats=o.solid?Solid.stats(o.solid):null;q.textContent=`外包尺寸 ${fmt(round(L,1))}×${fmt(round(W,1))}×${fmt(round(H,1))} mm · ${(stats?.tri||countFaces(o.mesh)).toLocaleString()} 面 · 体积 ${Math.round(stats?.volume||0)} mm³ · ${solidStatusText(stats)}`;}
+    if(q){const stats=o.solid?Solid.stats(o.solid):null;const st=solidStatusText(stats);q.innerHTML=`<div>外包尺寸 ${fmt(round(L,1))}×${fmt(round(W,1))}×${fmt(round(H,1))} mm · ${(stats?.tri||countFaces(o.mesh)).toLocaleString()} 面 · 体积 ${Math.round(stats?.volume||0)} mm³</div><div>${st}</div>`;}
     const base=o._baseSize || {x:geo.boundingBox.max.x-geo.boundingBox.min.x,y:geo.boundingBox.max.y-geo.boundingBox.min.y,z:geo.boundingBox.max.z-geo.boundingBox.min.z};
     o._baseSize=base;
     [['targetDimX',base.x*o.mesh.scale.x],['targetDimY',base.y*o.mesh.scale.y],['targetDimZ',base.z*o.mesh.scale.z]].forEach(([id,v])=>{const input=document.getElementById(id);if(input&&document.activeElement!==input)input.value=round(v,2);});
@@ -1780,8 +1780,14 @@
     const t = e.target;
     const tag = t && t.tagName ? t.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+    const onFrom = !!(document.getElementById('barFrom') && document.getElementById('barFrom').style.display !== 'none');
     if (key === 'y' || (key === 'z' && e.shiftKey)) {
       e.preventDefault();
+      // 由视图建形页：只重做草图，绝不重做三维模型
+      if (onFrom) {
+        if (typeof window.__dsRedoSketch === 'function') window.__dsRedoSketch();
+        return;
+      }
       if (!future.length) return;
       const n = future.pop();
       history.push(n);
@@ -1790,6 +1796,11 @@
       toast('已重做');
     } else {
       e.preventDefault();
+      // 由视图建形页：只撤回草图，绝不撤三维模型
+      if (onFrom) {
+        if (typeof window.__dsUndoSketch === 'function') window.__dsUndoSketch();
+        return;
+      }
       if (history.length < 2) return;
       const current = history.pop();
       future.push(current);
@@ -2309,7 +2320,23 @@
     btn.onclick = () => {
       const on = pop.style.display === 'block';
       closeUiPopovers();
-      if (!on) { pop.style.display = 'block'; anchorPopover(pop, btn); }
+      if (!on) {
+        pop.style.display = 'block';
+        // 锚到芯片行下方，避免盖住「下移 / 旋转」等第二行工具
+        const chips = document.getElementById('chipsModel');
+        const r = (chips && chips.offsetParent ? chips : btn).getBoundingClientRect();
+        const pad = 8;
+        const pw = pop.offsetWidth || 300;
+        let left = btn.getBoundingClientRect().left;
+        let top = r.bottom + 6;
+        if (left + pw > window.innerWidth - pad) left = Math.max(pad, window.innerWidth - pw - pad);
+        if (top + (pop.offsetHeight || 240) > window.innerHeight - pad) {
+          top = Math.max(pad, btn.getBoundingClientRect().top - (pop.offsetHeight || 240) - 6);
+        }
+        pop.style.left = left + 'px';
+        pop.style.top = top + 'px';
+        pop.style.right = 'auto';
+      }
     };
     if (close) close.onclick = () => { pop.style.display = 'none'; };
   }
@@ -3055,23 +3082,34 @@
     cell.appendChild(cv);
     const w = Math.max(80, cell.clientWidth), h = Math.max(80, cell.clientHeight);
 
-    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
-    r.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    // 与浅色同一套清晰度：固定 2x 像素比，避免暗色主题下发糊
+    r.setPixelRatio(2);
     r.setSize(w, h, true);
     r.setClearColor(0xfaf8f3, 1);
+    if (r.outputColorSpace !== undefined) r.outputColorSpace = THREE.SRGBColorSpace;
 
     const sc = new THREE.Scene();
-    sc.add(new THREE.HemisphereLight(0xffffff, 0xd5ded3, 1.35));
-    const dl = new THREE.DirectionalLight(0xffffff, 1.7); dl.position.set(1, 2, 1.4); sc.add(dl);
-    const dl2 = new THREE.DirectionalLight(0xffffff, .55); dl2.position.set(-1, .6, -1); sc.add(dl2);
+    sc.add(new THREE.HemisphereLight(0xffffff, 0xe8ebe4, 1.55));
+    const dl = new THREE.DirectionalLight(0xffffff, 2.05); dl.position.set(1, 2, 1.4); sc.add(dl);
+    const dl2 = new THREE.DirectionalLight(0xffffff, .75); dl2.position.set(-1, .6, -1); sc.add(dl2);
+    const dl3 = new THREE.DirectionalLight(0xffffff, .35); dl3.position.set(0.2, -1, 0.4); sc.add(dl3);
 
     const grp = new THREE.Group();
     live.forEach(o => {
-      const m = new THREE.Mesh(o.mesh.geometry.clone(), new THREE.MeshStandardMaterial({
-        color: 0xfbfcfa, roughness: .82, metalness: 0
+      const geo = o.mesh.geometry.clone();
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+        color: 0xfbfcfa, roughness: .72, metalness: 0.02, flatShading: false
       }));
       m.applyMatrix4(o.mesh.matrixWorld);
       grp.add(m);
+      // 清晰轮廓线（不改零件固有色）
+      try {
+        const edges = new THREE.EdgesGeometry(geo, 20);
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x2a2a28, transparent: true, opacity: 0.55 }));
+        line.applyMatrix4(o.mesh.matrixWorld);
+        grp.add(line);
+      } catch (e) {}
     });
     sc.add(grp);
 
@@ -3318,6 +3356,82 @@
   let drawing = { key: null, pts: [] };
   let activeSketchLoopId = null, activeSketchVertexId = null, activeSketchEdgeRef = null, constraintsVisible = true;
   let drawingTool='polyline', dragVertex=null, dragSnapshot=null;
+  const sketchHistory = [];
+  const sketchFuture = [];
+  const SKETCH_HISTORY_MAX = 40;
+  function isFromModeActive() {
+    const bar = document.getElementById('barFrom');
+    return !!(bar && bar.style.display !== 'none');
+  }
+  function syncSketchUndoRedoBtns() {
+    const u = document.getElementById('sketchUndoBtn');
+    if (u) u.disabled = sketchHistory.length === 0;
+  }
+  function cloneSketchState() {
+    return {
+      sketch: { front: sketch.front.map(l => l.map(p => p.slice())), left: sketch.left.map(l => l.map(p => p.slice())), top: sketch.top.map(l => l.map(p => p.slice())) },
+      parametric: JSON.parse(JSON.stringify({ views: parametric.views, constraints: parametric.constraints, dimensions: parametric.dimensions, dependency: parametric.dependency, schemaVersion: parametric.schemaVersion, revision: parametric.revision })),
+      drawing: { key: drawing.key, pts: (drawing.pts || []).map(p => p.slice()), arc: (drawing.arc || []).map(p => p.slice()), pending: !!drawing.pending, chained: !!drawing.chained },
+      activeSketchLoopId, activeSketchVertexId, activeSketchEdgeRef: activeSketchEdgeRef ? Object.assign({}, activeSketchEdgeRef) : null
+    };
+  }
+  function pushSketchHistory() {
+    try {
+      sketchHistory.push(cloneSketchState());
+      if (sketchHistory.length > SKETCH_HISTORY_MAX) sketchHistory.shift();
+      sketchFuture.length = 0;
+      syncSketchUndoRedoBtns();
+    } catch (e) { console.warn('sketch history push failed', e); }
+  }
+  function restoreSketchState(snap) {
+    sketch.front = snap.sketch.front; sketch.left = snap.sketch.left; sketch.top = snap.sketch.top;
+    parametric.views = snap.parametric.views || { front: [], left: [], top: [] };
+    parametric.constraints = snap.parametric.constraints || [];
+    parametric.dimensions = snap.parametric.dimensions || [];
+    parametric.dependency = snap.parametric.dependency || { edges: [] };
+    parametric.schemaVersion = snap.parametric.schemaVersion || 1;
+    parametric.revision = snap.parametric.revision || 0;
+    drawing = snap.drawing || { key: null, pts: [] };
+    activeSketchLoopId = snap.activeSketchLoopId || null;
+    activeSketchVertexId = snap.activeSketchVertexId || null;
+    activeSketchEdgeRef = snap.activeSketchEdgeRef || null;
+    ['front', 'left', 'top'].forEach(k => {
+      const svg = document.querySelector('[data-dbox="' + k + '"] svg');
+      if (svg) redrawSketch(svg, k);
+    });
+    updateSketchHint(); updateSolverStatus();
+    syncSketchUndoRedoBtns();
+  }
+  function undoSketchStep() {
+    if (!sketchHistory.length) {
+      toast('没有可撤回的草图步骤');
+      return false;
+    }
+    sketchFuture.push(cloneSketchState());
+    if (sketchFuture.length > SKETCH_HISTORY_MAX) sketchFuture.shift();
+    const snap = sketchHistory.pop();
+    restoreSketchState(snap);
+    toast('已撤回草图步骤');
+    return true;
+  }
+  function redoSketchStep() {
+    if (!sketchFuture.length) {
+      toast('没有可重做的草图步骤');
+      return false;
+    }
+    sketchHistory.push(cloneSketchState());
+    if (sketchHistory.length > SKETCH_HISTORY_MAX) sketchHistory.shift();
+    const snap = sketchFuture.pop();
+    restoreSketchState(snap);
+    toast('已重做草图步骤');
+    return true;
+  }
+  window.__dsUndoSketch = undoSketchStep;
+  window.__dsRedoSketch = redoSketchStep;
+  window.__dsSketchHistory = sketchHistory;
+  window.__dsSketchFuture = sketchFuture;
+  window.__dsIsFromMode = isFromModeActive;
+
   const VIEW_LABEL = { front: '主视图', left: '左视图', top: '俯视图' };
   let incrementalMetrics = { lastDirtyMs:0, lastFullMs:0, dirtyLoops:0, totalLoops:0 };
   /* 比例尺锁定：三视图必须共用同一比例才不会错位，但若每次重建都按当前包围盒
@@ -3386,6 +3500,25 @@
         if(vertexEl){activeSketchVertexId=vertexEl.dataset.vertexId;activeSketchLoopId=vertexEl.dataset.loopId;activeSketchEdgeRef=null;updateSolverStatus();return;}
         const edgeEl=e.target.closest('[data-edge-id]');
         if(edgeEl){activeSketchEdgeRef={view:k,loopId:edgeEl.dataset.loopId,id:edgeEl.dataset.edgeId,a:edgeEl.dataset.a,b:edgeEl.dataset.b,kind:'edge'};activeSketchLoopId=edgeEl.dataset.loopId;activeSketchVertexId=null;updateSolverStatus();return;}
+        if (drawingTool === 'line') {
+          if (drawing.key !== k) drawing = { key: k, pts: [] };
+          const pts = drawing.pts;
+          if (pts.length >= 3 && Math.hypot(x - pts[0][0], y - pts[0][1]) < 4.5) {
+            pushSketchHistory();
+            commitLoop(k, pts);
+            return;
+          }
+          if (pts.length === 0 || drawing.chained) pushSketchHistory();
+          drawing.chained = false;
+          pts.push([x, y]);
+          if (pts.length < 2) { redrawSketch(svg, k); return; }
+          const a = pts[pts.length - 2], b = pts[pts.length - 1];
+          commitOpenSegment(k, a, b);
+          drawing = { key: k, pts: [b.slice()], chained: true };
+          redrawSketch(svg, k);
+          return;
+        }
+
         if (drawingTool === 'arc') {
           if (drawing.key !== k) drawing = { key: k, pts: [], arc: [] };
           drawing.arc = drawing.arc || [];
@@ -3421,6 +3554,7 @@
             else if(drawingTool==='centerRect'){loop=[[p0[0],p0[1]],[x*2-p0[0],p0[1]],[x*2-p0[0],y*2-p0[1]],[p0[0],y*2-p0[1]]];}
             else if(drawingTool==='circle'){loop=circlePts((p0[0]+x)/2,(p0[1]+y)/2,Math.hypot(x-p0[0],y-p0[1])/2,48);}
             else {const n=6,cx=(p0[0]+x)/2,cy=(p0[1]+y)/2,rad=Math.hypot(x-p0[0],y-p0[1])/2;loop=circlePts(cx,cy,rad,n);}
+            pushSketchHistory();
             drawing={key:null,pts:[]};commitLoop(k,loop);return;
           }
         }
@@ -3429,6 +3563,7 @@
 
         // 点回起点 → 闭合当前轮廓
         if (pts.length >= 3 && Math.hypot(x - pts[0][0], y - pts[0][1]) < 4.5) {
+          pushSketchHistory();
           commitLoop(k, pts);
           return;
         }
@@ -3436,6 +3571,7 @@
         if (pts.length >= 3) {
           const last = pts[pts.length - 1];
           if (Math.hypot(x - last[0], y - last[1]) < 1.2) {
+            pushSketchHistory();
             commitLoop(k, pts);
             return;
           }
@@ -3444,6 +3580,27 @@
         redrawSketch(svg, k);
       };
 
+      box.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const edgeEl = e.target.closest('[data-edge-id]');
+        const vertexElRc = e.target.closest('[data-vertex-id]');
+        if (edgeEl) {
+          activeSketchEdgeRef = { view: k, loopId: edgeEl.dataset.loopId, id: edgeEl.dataset.edgeId, a: edgeEl.dataset.a, b: edgeEl.dataset.b, kind: 'edge' };
+          activeSketchLoopId = edgeEl.dataset.loopId;
+          activeSketchVertexId = null;
+          redrawSketch(svg, k); updateSolverStatus();
+          toast('已选中线段');
+          return;
+        }
+        if (vertexElRc) {
+          activeSketchVertexId = vertexElRc.dataset.vertexId;
+          activeSketchLoopId = vertexElRc.dataset.loopId;
+          activeSketchEdgeRef = null;
+          redrawSketch(svg, k); updateSolverStatus();
+          toast('已选中顶点');
+        }
+      });
       box.onpointerdown = e => {
         const vertexEl=e.target.closest('[data-vertex-id]');
         if(!vertexEl || !e.shiftKey) return;
@@ -3467,6 +3624,7 @@
       };
       box.ondblclick = e => {
         e.preventDefault();
+        pushSketchHistory();
         if (drawing.key === k && drawing.pts.length >= 3) commitLoop(k, drawing.pts);
       };
     });
@@ -3533,6 +3691,23 @@
     const err=Math.sqrt(rr.reduce((a,b)=>a+(b-r)**2,0)/rr.length);
     return r>0&&err/r<0.025?{type:'circle',center:{x:cx,y:cy},radius:r}:null;
   }
+  function commitOpenSegment(k, a, b) {
+    const seg = [
+      [+Number(a[0]).toFixed(2), +Number(a[1]).toFixed(2)],
+      [+Number(b[0]).toFixed(2), +Number(b[1]).toFixed(2)]
+    ];
+    if (Math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]) < 0.6) {
+      toast('线段过短');
+      return;
+    }
+    sketch[k].push(seg);
+    const stableLoop = ParametricSketch.attachLoop(parametric, k, seg, sketch[k].length - 1, null);
+    if (stableLoop) stableLoop.closed = false;
+    redrawSketch(document.querySelector('[data-dbox="' + k + '"] svg'), k);
+    updateSketchHint(); updateSolverStatus();
+    toast(VIEW_LABEL[k] + ' · 已加入直线');
+  }
+
   function commitLoop(k, pts) {
     // 去掉过近的点
     const clean = [];
@@ -3566,7 +3741,7 @@
     const el=document.getElementById('solverStatus');if(!el)return;
     const loops=Object.values(parametric.views).flat();const vertices=loops.reduce((n,l)=>n+l.vertices.length,0);
     const constraints=parametric.constraints.length;const dof=result?.dof??Math.max(0,vertices*2-constraints);
-    el.textContent=result&&!result.ok?`求解冲突 ${result.conflicts.length} · 上次有效几何已保留`: `自由度 ${dof} · 约束 ${constraints} · 脏轮廓 ${incrementalMetrics.dirtyLoops}/${incrementalMetrics.totalLoops} · 标记 ${incrementalMetrics.lastDirtyMs.toFixed(2)}ms`;
+    el.textContent=result&&!result.ok?`求解冲突 ${result.conflicts.length} · 已保留上次有效几何`: `自由度 ${dof} · 约束 ${constraints}`;
   }
 
   function selectedStableLoop() {
@@ -3897,16 +4072,27 @@
       const fill = c.isHole ? 'rgba(192,96,58,.06)' : 'rgba(47,106,79,.07)';
       const record=parametric.views[k].find(l=>l.legacyIndex===loopIndex);
       const points=record?record.vertices:c.loop.map(([x,y],i)=>({id:`legacy-${loopIndex}-${i}`,x,y}));
-      h += `<polygon points="${c.loop.map(p => p.join(',')).join(' ')}" fill="${fill}" stroke="${col}" stroke-width=".55" stroke-linejoin="round"/>`;
+      const isOpenSeg = (c.loop.length < 3) || (record && record.closed === false);
+      if (isOpenSeg) {
+        h += `<line x1="${c.loop[0][0]}" y1="${c.loop[0][1]}" x2="${c.loop[1][0]}" y2="${c.loop[1][1]}" stroke="${col}" stroke-width=".7" stroke-linecap="round"/>`;
+      } else {
+        h += `<polygon points="${c.loop.map(p => p.join(',')).join(' ')}" fill="${fill}" stroke="${col}" stroke-width=".55" stroke-linejoin="round"/>`;
+      }
       points.forEach((p,i)=>{
-        const q=points[(i+1)%points.length], edge=record?ParametricSketch.edgeRef(record,p,q):{id:`e-${i}`,a:p.id,b:q.id};
+        if(isOpenSeg && i>=points.length-1) return; const q=points[isOpenSeg?i+1:(i+1)%points.length], edge=record?ParametricSketch.edgeRef(record,p,q):{id:`e-${i}`,a:p.id,b:q.id};
         const active=activeSketchEdgeRef&&activeSketchEdgeRef.id===edge.id;
-        h += `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="${active?'#B4472A':'transparent'}" stroke-width="3" data-edge-id="${edge.id}" data-loop-id="${record?.id||''}" data-a="${p.id}" data-b="${q.id}"/>`;
-        h += `<circle cx="${p.x}" cy="${p.y}" r="${activeSketchVertexId===p.id?1.3:.75}" fill="${activeSketchVertexId===p.id?'#B4472A':col}" data-vertex-id="${p.id}" data-loop-id="${record?.id||''}"/>`;
+        // 选中边：宽底衬 + 亮橙描边，右键/点选一眼可辨
+        if(active){
+          h += `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="#FFB070" stroke-width="7" stroke-linecap="round" opacity=".55" pointer-events="none"/>`;
+          h += `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="#FF6A00" stroke-width="3.6" stroke-linecap="round" data-edge-id="${edge.id}" data-loop-id="${record?.id||''}" data-a="${p.id}" data-b="${q.id}"/>`;
+        } else {
+          h += `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="transparent" stroke-width="3" data-edge-id="${edge.id}" data-loop-id="${record?.id||''}" data-a="${p.id}" data-b="${q.id}"/>`;
+        }
+        h += `<circle cx="${p.x}" cy="${p.y}" r="${activeSketchVertexId===p.id?1.6:.75}" fill="${activeSketchVertexId===p.id?'#FF6A00':col}" data-vertex-id="${p.id}" data-loop-id="${record?.id||''}"/>`;
       });
     });
     if(constraintsVisible){
-      parametric.constraints.filter(c=>c.refs.some(r=>r.view===k)).forEach((c,i)=>{const y=8+i*4;h+=`<text x="3" y="${y}" font-size="3" fill="#1D4F91">${c.type==='horizontal'?'H':c.type==='vertical'?'V':c.type}</text>`;});
+      parametric.constraints.filter(c=>c.refs.some(r=>r.view===k)).forEach((c,i)=>{const y=96-i*4;h+=`<text x="3" y="${y}" font-size="3.2" font-weight="600" fill="#1D4F91">${c.type==='horizontal'?'H':c.type==='vertical'?'V':c.type}</text>`;});
       parametric.dimensions.filter(d=>d.refs.some(r=>r.view===k)).forEach(d=>{const text=`${d.status==='reference'?'(':''}${Number(d.actual??d.value).toFixed(2)}${d.status==='reference'?')':''}`;const color=d.outOfTolerance?'#c02020':d.status==='reference'?'#7d8f82':'#26332c';h+=`<text x="50" y="96" text-anchor="middle" font-size="4" fill="${color}" data-dimension-id="${d.id}">${text}</text>`;});
     }
 
@@ -3979,7 +4165,7 @@
     let maxSpan = 1;
     const boxes = {};
     ['front', 'left', 'top'].forEach(k => {
-      const loops = sketch[k] || [];
+      const loops = (sketch[k] || []).filter(loop => loop && loop.length >= 3);
       if (!loops.length) return;
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
       loops.forEach(loop => loop.forEach(p => {
@@ -4006,7 +4192,7 @@
     if (!sketchScaleLock) sketchScaleLock = s;
     const out = {};
     ['front', 'left', 'top'].forEach(k => {
-      const loops = sketch[k] || [];
+      const loops = (sketch[k] || []).filter(loop => loop && loop.length >= 3);
       if (!loops.length || !boxes[k]) return;
       const b = boxes[k];
       const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
@@ -4336,7 +4522,9 @@
   document.getElementById('constrainHorizontalBtn').onclick = () => applyEdgeConstraint('horizontal');
   document.getElementById('constrainVerticalBtn').onclick = () => applyEdgeConstraint('vertical');
   document.getElementById('toggleConstraintsBtn').onclick = e => { constraintsVisible=!constraintsVisible; e.currentTarget.textContent=constraintsVisible?'隐藏约束':'显示约束'; ['front','left','top'].forEach(k=>redrawSketch(document.querySelector(`[data-dbox="${k}"] svg`),k)); };
-  document.getElementById('deleteSketchElementBtn').onclick = deleteSketchSelection;
+  document.getElementById('deleteSketchElementBtn').onclick = () => { pushSketchHistory(); deleteSketchSelection(); };
+  const sketchUndoBtn = document.getElementById('sketchUndoBtn');
+  if (sketchUndoBtn) { sketchUndoBtn.disabled = sketchHistory.length === 0; sketchUndoBtn.onclick = undoSketchStep; }
   document.getElementById('sketchTool').onchange=e=>{drawingTool=e.target.value;drawing={key:null,pts:[],arc:[]};toast(`草图工具：${e.target.selectedOptions[0].text}`);};
 
   document.getElementById('coneBtn').onclick = () => {
@@ -4359,6 +4547,7 @@
     toast('已填入带孔板示例：φ 通孔，主视图与左视图孔位对应');
   };
   document.getElementById('clearDraw').onclick = () => {
+    pushSketchHistory();
     sketch.front = []; sketch.left = []; sketch.top = [];
     parametric.views={front:[],left:[],top:[]};parametric.constraints=[];parametric.dimensions=[];parametric.dependency={edges:[]};
     activeSketchLoopId=null;activeSketchVertexId=null;activeSketchEdgeRef=null;
@@ -5208,6 +5397,8 @@
 
   window.addEventListener('keydown', e => {
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    // 修饰键组合留给撤销/重做等，勿把 Ctrl+Y 切成「Y 轴移动」
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'g' || e.key === 'G') setTool('move');
     if (e.key === 'y' || e.key === 'Y') setTool('moveY');
     if (e.key === 'u' || e.key === 'U') setTool('moveDown');
