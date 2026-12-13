@@ -1944,6 +1944,47 @@
     if (tb) tb.style.display = 'none';
     document.querySelectorAll('details.bar-more[open]').forEach(d => { d.open = false; });
   }
+  /* 工具栏为了保持单行用了 overflow-y:hidden，「更多」下拉若仍用 absolute 会被裁掉，看起来像没反应。打开时改用 fixed，按按钮位置摆到视口里。 */
+  function placeBarMoreMenu(details) {
+    const menu = details && details.querySelector('.bar-more-menu');
+    const summary = details && details.querySelector('summary');
+    if (!menu || !summary) return;
+    if (!details.open) {
+      menu.style.position = '';
+      menu.style.left = '';
+      menu.style.top = '';
+      menu.style.right = '';
+      menu.style.maxHeight = '';
+      menu.style.overflowY = '';
+      return;
+    }
+    menu.style.position = 'fixed';
+    menu.style.right = 'auto';
+    const pad = 8;
+    menu.style.maxHeight = Math.max(120, window.innerHeight - pad * 2) + 'px';
+    menu.style.overflowY = 'auto';
+    const r = summary.getBoundingClientRect();
+    const mw = menu.offsetWidth || 200;
+    const mh = menu.offsetHeight || 240;
+    let left = r.right - mw;
+    if (left < pad) left = pad;
+    if (left + mw > window.innerWidth - pad) left = Math.max(pad, window.innerWidth - mw - pad);
+    let top = r.bottom + 4;
+    if (top + mh > window.innerHeight - pad) {
+      const above = r.top - mh - 4;
+      top = above >= pad ? above : Math.max(pad, window.innerHeight - mh - pad);
+    }
+    menu.style.left = Math.round(left) + 'px';
+    menu.style.top = Math.round(top) + 'px';
+  }
+  function placeOpenBarMoreMenus() {
+    document.querySelectorAll('details.bar-more[open]').forEach(placeBarMoreMenu);
+  }
+  document.querySelectorAll('details.bar-more').forEach(d => {
+    d.addEventListener('toggle', () => placeBarMoreMenu(d));
+  });
+  window.addEventListener('resize', placeOpenBarMoreMenus);
+  document.addEventListener('scroll', placeOpenBarMoreMenus, true);
   function renderSheetIfOn() { if (sheetPreviewOn) renderSheetPreview(); }
   function bindTitlePopover() {
     const pop = document.getElementById('tbPopover');
