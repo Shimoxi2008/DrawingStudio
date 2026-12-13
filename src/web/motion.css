@@ -216,3 +216,6 @@
   .btn.primary::after,.es-btns .btn.primary::after{display:none}
   .fx-tilt,.fx-mag{transition:none}
 }
+
+/* mouse cursor glow disabled (keep other glows) */
+#fxCursorGlow{display:none !important;pointer-events:none !important;}

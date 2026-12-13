@@ -312,7 +312,7 @@
     if (!enabled) return;
 
     spotlight();
-    cursorGlow();
+    // cursorGlow removed: mouse-follow halo deleted per user request
     ['qsShape', 'qsDraw', 'qsHelp', 'esAdd'].forEach(function (id) {
       magnet(document.getElementById(id));
     });

@@ -227,8 +227,9 @@
   .sec{
     margin:0 var(--sp-3) var(--sp-4);
     padding:0 var(--sp-3) var(--sp-3);
-    background:var(--panel);
-    border:1px solid var(--line);
+    /* deepen sidebar cards vs panel */
+    background:var(--raised);
+    border:1px solid var(--line-2);
     border-radius:var(--r-box);
     overflow:hidden;
     transition:border-color var(--t-micro) var(--ease),box-shadow var(--t-micro) var(--ease);
@@ -240,12 +241,13 @@
   .sec:focus-within{border-color:var(--sel-line);box-shadow:0 0 0 3px var(--glow-soft)}
   /* 标题行：整行可点，最小高度 40px（内容居中），够手指也够鼠标 */
   .sec h4{
-    font-size:var(--fs-body);font-weight:500;line-height:1.4;color:var(--ink-2);letter-spacing:0;
+    font-size:var(--fs-body);font-weight:500;line-height:1.4;color:var(--ink);letter-spacing:0;
     display:flex;align-items:center;gap:var(--sp-2);
     min-height:40px;
     margin:0 calc(var(--sp-3) * -1) var(--sp-3);
     padding:10px var(--sp-3);
     border-radius:var(--r-box) var(--r-box) 0 0;
+    background:color-mix(in srgb, var(--raised) 70%, var(--ink) 8%);
     cursor:pointer;user-select:none;
     transition:color var(--t-micro) var(--ease),background-color var(--t-micro) var(--ease);
   }
@@ -262,8 +264,9 @@
   /* 展开时标题行自成一条色带（--raised + 下缘 1px 分隔），
      跟下面的功能内容明确分层：上面读「这块是什么」，下面才是操作区。 */
   .sec:not(.collapsed) h4{
-    background:var(--raised);color:var(--ink);
-    border-bottom:1px solid var(--line);
+    background:color-mix(in srgb, var(--raised) 55%, var(--ink) 12%);
+    color:var(--ink);
+    border-bottom:1px solid var(--line-2);
   }
   .sec:not(.collapsed) h4 .secIco{color:var(--accent)}
   /* 卡片里最后一项不留外边距，否则卡片下内边距会变成 12 + 8 */
@@ -979,10 +982,11 @@
     <!-- 由视图建形工具栏 -->
     <div class="actions" id="barFrom" style="display:none">
       <button class="btn primary" id="buildBtn">由三视图建形</button>
-      <select id="sketchTool" title="草图工具"><option value="polyline">折线</option><option value="arc">圆弧</option><option value="rectangle">矩形</option><option value="centerRect">中心矩形</option><option value="circle">圆</option><option value="polygon">正多边形</option></select>
+      <select id="sketchTool" title="草图工具"><option value="polyline">折线</option><option value="line">直线</option><option value="arc">圆弧</option><option value="rectangle">矩形</option><option value="centerRect">中心矩形</option><option value="circle">圆</option><option value="polygon">正多边形</option></select>
       <select id="dimensionType" title="尺寸类型"><option value="reference">参考尺寸</option><option value="driving">驱动尺寸</option><option value="locked">锁定约束</option></select>
       <button class="btn" id="addSketchDimensionBtn" title="选中边则加线长；选中圆则加直径">添加尺寸</button>
       <button class="btn" id="deleteSketchElementBtn">删除选中</button>
+      <button class="btn" id="sketchUndoBtn" title="撤回上一步草图操作">撤回</button>
       <span class="hint" id="solverStatus" style="padding:0;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis">自由度 — · 约束 —</span>
       <details class="bar-more" id="barFromMore">
         <summary>更多</summary>
