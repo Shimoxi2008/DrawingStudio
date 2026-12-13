@@ -455,7 +455,7 @@
     document.getElementById('statusDims').textContent =
       `长 ${fmt(round(L, 1))} · 宽 ${fmt(round(W, 1))} · 高 ${fmt(round(H, 1))} mm`;
     const q=document.getElementById('modelQualityReport');
-    if(q){const stats=o.solid?Solid.stats(o.solid):null;q.textContent=`外包尺寸 ${fmt(round(L,1))}×${fmt(round(W,1))}×${fmt(round(H,1))} mm · ${(stats?.tri||countFaces(o.mesh)).toLocaleString()} 面 · 体积 ${Math.round(stats?.volume||0)} mm³ · ${solidStatusText(stats)}`;}
+    if(q){const stats=o.solid?Solid.stats(o.solid):null;const st=solidStatusText(stats);q.innerHTML=`<div>外包尺寸 ${fmt(round(L,1))}×${fmt(round(W,1))}×${fmt(round(H,1))} mm · ${(stats?.tri||countFaces(o.mesh)).toLocaleString()} 面 · 体积 ${Math.round(stats?.volume||0)} mm³</div><div>${st}</div>`;}
     const base=o._baseSize || {x:geo.boundingBox.max.x-geo.boundingBox.min.x,y:geo.boundingBox.max.y-geo.boundingBox.min.y,z:geo.boundingBox.max.z-geo.boundingBox.min.z};
     o._baseSize=base;
     [['targetDimX',base.x*o.mesh.scale.x],['targetDimY',base.y*o.mesh.scale.y],['targetDimZ',base.z*o.mesh.scale.z]].forEach(([id,v])=>{const input=document.getElementById(id);if(input&&document.activeElement!==input)input.value=round(v,2);});
@@ -2320,7 +2320,23 @@
     btn.onclick = () => {
       const on = pop.style.display === 'block';
       closeUiPopovers();
-      if (!on) { pop.style.display = 'block'; anchorPopover(pop, btn); }
+      if (!on) {
+        pop.style.display = 'block';
+        // 锚到芯片行下方，避免盖住「下移 / 旋转」等第二行工具
+        const chips = document.getElementById('chipsModel');
+        const r = (chips && chips.offsetParent ? chips : btn).getBoundingClientRect();
+        const pad = 8;
+        const pw = pop.offsetWidth || 300;
+        let left = btn.getBoundingClientRect().left;
+        let top = r.bottom + 6;
+        if (left + pw > window.innerWidth - pad) left = Math.max(pad, window.innerWidth - pw - pad);
+        if (top + (pop.offsetHeight || 240) > window.innerHeight - pad) {
+          top = Math.max(pad, btn.getBoundingClientRect().top - (pop.offsetHeight || 240) - 6);
+        }
+        pop.style.left = left + 'px';
+        pop.style.top = top + 'px';
+        pop.style.right = 'auto';
+      }
     };
     if (close) close.onclick = () => { pop.style.display = 'none'; };
   }
