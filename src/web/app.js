@@ -1780,8 +1780,14 @@
     const t = e.target;
     const tag = t && t.tagName ? t.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+    const onFrom = !!(document.getElementById('barFrom') && document.getElementById('barFrom').style.display !== 'none');
     if (key === 'y' || (key === 'z' && e.shiftKey)) {
       e.preventDefault();
+      // 由视图建形页：只重做草图，绝不重做三维模型
+      if (onFrom) {
+        if (typeof window.__dsRedoSketch === 'function') window.__dsRedoSketch();
+        return;
+      }
       if (!future.length) return;
       const n = future.pop();
       history.push(n);
@@ -1790,9 +1796,9 @@
       toast('已重做');
     } else {
       e.preventDefault();
-      const onFrom = !!(document.getElementById('barFrom') && document.getElementById('barFrom').style.display !== 'none');
-      if (onFrom && window.__dsSketchHistory && window.__dsSketchHistory.length && typeof window.__dsUndoSketch === 'function') {
-        window.__dsUndoSketch();
+      // 由视图建形页：只撤回草图，绝不撤三维模型
+      if (onFrom) {
+        if (typeof window.__dsUndoSketch === 'function') window.__dsUndoSketch();
         return;
       }
       if (history.length < 2) return;
@@ -3324,7 +3330,16 @@
   let activeSketchLoopId = null, activeSketchVertexId = null, activeSketchEdgeRef = null, constraintsVisible = true;
   let drawingTool='polyline', dragVertex=null, dragSnapshot=null;
   const sketchHistory = [];
+  const sketchFuture = [];
   const SKETCH_HISTORY_MAX = 40;
+  function isFromModeActive() {
+    const bar = document.getElementById('barFrom');
+    return !!(bar && bar.style.display !== 'none');
+  }
+  function syncSketchUndoRedoBtns() {
+    const u = document.getElementById('sketchUndoBtn');
+    if (u) u.disabled = sketchHistory.length === 0;
+  }
   function cloneSketchState() {
     return {
       sketch: { front: sketch.front.map(l => l.map(p => p.slice())), left: sketch.left.map(l => l.map(p => p.slice())), top: sketch.top.map(l => l.map(p => p.slice())) },
@@ -3337,8 +3352,8 @@
     try {
       sketchHistory.push(cloneSketchState());
       if (sketchHistory.length > SKETCH_HISTORY_MAX) sketchHistory.shift();
-      const btn = document.getElementById('sketchUndoBtn');
-      if (btn) btn.disabled = sketchHistory.length === 0;
+      sketchFuture.length = 0;
+      syncSketchUndoRedoBtns();
     } catch (e) { console.warn('sketch history push failed', e); }
   }
   function restoreSketchState(snap) {
@@ -3358,22 +3373,37 @@
       if (svg) redrawSketch(svg, k);
     });
     updateSketchHint(); updateSolverStatus();
-    const btn = document.getElementById('sketchUndoBtn');
-    if (btn) btn.disabled = sketchHistory.length === 0;
+    syncSketchUndoRedoBtns();
   }
   function undoSketchStep() {
     if (!sketchHistory.length) {
-      const g = document.getElementById('undoBtn');
-      if (g && !g.disabled) { g.click(); return; }
       toast('没有可撤回的草图步骤');
-      return;
+      return false;
     }
+    sketchFuture.push(cloneSketchState());
+    if (sketchFuture.length > SKETCH_HISTORY_MAX) sketchFuture.shift();
     const snap = sketchHistory.pop();
     restoreSketchState(snap);
     toast('已撤回草图步骤');
+    return true;
+  }
+  function redoSketchStep() {
+    if (!sketchFuture.length) {
+      toast('没有可重做的草图步骤');
+      return false;
+    }
+    sketchHistory.push(cloneSketchState());
+    if (sketchHistory.length > SKETCH_HISTORY_MAX) sketchHistory.shift();
+    const snap = sketchFuture.pop();
+    restoreSketchState(snap);
+    toast('已重做草图步骤');
+    return true;
   }
   window.__dsUndoSketch = undoSketchStep;
+  window.__dsRedoSketch = redoSketchStep;
   window.__dsSketchHistory = sketchHistory;
+  window.__dsSketchFuture = sketchFuture;
+  window.__dsIsFromMode = isFromModeActive;
 
   const VIEW_LABEL = { front: '主视图', left: '左视图', top: '俯视图' };
   let incrementalMetrics = { lastDirtyMs:0, lastFullMs:0, dirtyLoops:0, totalLoops:0 };
@@ -4024,8 +4054,14 @@
       points.forEach((p,i)=>{
         if(isOpenSeg && i>=points.length-1) return; const q=points[isOpenSeg?i+1:(i+1)%points.length], edge=record?ParametricSketch.edgeRef(record,p,q):{id:`e-${i}`,a:p.id,b:q.id};
         const active=activeSketchEdgeRef&&activeSketchEdgeRef.id===edge.id;
-        h += `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="${active?'#B4472A':'transparent'}" stroke-width="3" data-edge-id="${edge.id}" data-loop-id="${record?.id||''}" data-a="${p.id}" data-b="${q.id}"/>`;
-        h += `<circle cx="${p.x}" cy="${p.y}" r="${activeSketchVertexId===p.id?1.3:.75}" fill="${activeSketchVertexId===p.id?'#B4472A':col}" data-vertex-id="${p.id}" data-loop-id="${record?.id||''}"/>`;
+        // 选中边：宽底衬 + 亮橙描边，右键/点选一眼可辨
+        if(active){
+          h += `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="#FFB070" stroke-width="7" stroke-linecap="round" opacity=".55" pointer-events="none"/>`;
+          h += `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="#FF6A00" stroke-width="3.6" stroke-linecap="round" data-edge-id="${edge.id}" data-loop-id="${record?.id||''}" data-a="${p.id}" data-b="${q.id}"/>`;
+        } else {
+          h += `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="transparent" stroke-width="3" data-edge-id="${edge.id}" data-loop-id="${record?.id||''}" data-a="${p.id}" data-b="${q.id}"/>`;
+        }
+        h += `<circle cx="${p.x}" cy="${p.y}" r="${activeSketchVertexId===p.id?1.6:.75}" fill="${activeSketchVertexId===p.id?'#FF6A00':col}" data-vertex-id="${p.id}" data-loop-id="${record?.id||''}"/>`;
       });
     });
     if(constraintsVisible){
@@ -5334,6 +5370,8 @@
 
   window.addEventListener('keydown', e => {
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    // 修饰键组合留给撤销/重做等，勿把 Ctrl+Y 切成「Y 轴移动」
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'g' || e.key === 'G') setTool('move');
     if (e.key === 'y' || e.key === 'Y') setTool('moveY');
     if (e.key === 'u' || e.key === 'U') setTool('moveDown');
