@@ -3066,23 +3066,34 @@
     cell.appendChild(cv);
     const w = Math.max(80, cell.clientWidth), h = Math.max(80, cell.clientHeight);
 
-    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
-    r.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    // 与浅色同一套清晰度：固定 2x 像素比，避免暗色主题下发糊
+    r.setPixelRatio(2);
     r.setSize(w, h, true);
     r.setClearColor(0xfaf8f3, 1);
+    if (r.outputColorSpace !== undefined) r.outputColorSpace = THREE.SRGBColorSpace;
 
     const sc = new THREE.Scene();
-    sc.add(new THREE.HemisphereLight(0xffffff, 0xd5ded3, 1.35));
-    const dl = new THREE.DirectionalLight(0xffffff, 1.7); dl.position.set(1, 2, 1.4); sc.add(dl);
-    const dl2 = new THREE.DirectionalLight(0xffffff, .55); dl2.position.set(-1, .6, -1); sc.add(dl2);
+    sc.add(new THREE.HemisphereLight(0xffffff, 0xe8ebe4, 1.55));
+    const dl = new THREE.DirectionalLight(0xffffff, 2.05); dl.position.set(1, 2, 1.4); sc.add(dl);
+    const dl2 = new THREE.DirectionalLight(0xffffff, .75); dl2.position.set(-1, .6, -1); sc.add(dl2);
+    const dl3 = new THREE.DirectionalLight(0xffffff, .35); dl3.position.set(0.2, -1, 0.4); sc.add(dl3);
 
     const grp = new THREE.Group();
     live.forEach(o => {
-      const m = new THREE.Mesh(o.mesh.geometry.clone(), new THREE.MeshStandardMaterial({
-        color: 0xfbfcfa, roughness: .82, metalness: 0
+      const geo = o.mesh.geometry.clone();
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+        color: 0xfbfcfa, roughness: .72, metalness: 0.02, flatShading: false
       }));
       m.applyMatrix4(o.mesh.matrixWorld);
       grp.add(m);
+      // 清晰轮廓线（不改零件固有色）
+      try {
+        const edges = new THREE.EdgesGeometry(geo, 20);
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x2a2a28, transparent: true, opacity: 0.55 }));
+        line.applyMatrix4(o.mesh.matrixWorld);
+        grp.add(line);
+      } catch (e) {}
     });
     sc.add(grp);
 
@@ -3714,7 +3725,7 @@
     const el=document.getElementById('solverStatus');if(!el)return;
     const loops=Object.values(parametric.views).flat();const vertices=loops.reduce((n,l)=>n+l.vertices.length,0);
     const constraints=parametric.constraints.length;const dof=result?.dof??Math.max(0,vertices*2-constraints);
-    el.textContent=result&&!result.ok?`求解冲突 ${result.conflicts.length} · 上次有效几何已保留`: `自由度 ${dof} · 约束 ${constraints} · 脏轮廓 ${incrementalMetrics.dirtyLoops}/${incrementalMetrics.totalLoops} · 标记 ${incrementalMetrics.lastDirtyMs.toFixed(2)}ms`;
+    el.textContent=result&&!result.ok?`求解冲突 ${result.conflicts.length} · 已保留上次有效几何`: `自由度 ${dof} · 约束 ${constraints}`;
   }
 
   function selectedStableLoop() {
@@ -4065,7 +4076,7 @@
       });
     });
     if(constraintsVisible){
-      parametric.constraints.filter(c=>c.refs.some(r=>r.view===k)).forEach((c,i)=>{const y=8+i*4;h+=`<text x="3" y="${y}" font-size="3" fill="#1D4F91">${c.type==='horizontal'?'H':c.type==='vertical'?'V':c.type}</text>`;});
+      parametric.constraints.filter(c=>c.refs.some(r=>r.view===k)).forEach((c,i)=>{const y=96-i*4;h+=`<text x="3" y="${y}" font-size="3.2" font-weight="600" fill="#1D4F91">${c.type==='horizontal'?'H':c.type==='vertical'?'V':c.type}</text>`;});
       parametric.dimensions.filter(d=>d.refs.some(r=>r.view===k)).forEach(d=>{const text=`${d.status==='reference'?'(':''}${Number(d.actual??d.value).toFixed(2)}${d.status==='reference'?')':''}`;const color=d.outOfTolerance?'#c02020':d.status==='reference'?'#7d8f82':'#26332c';h+=`<text x="50" y="96" text-anchor="middle" font-size="4" fill="${color}" data-dimension-id="${d.id}">${text}</text>`;});
     }
 
