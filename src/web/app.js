@@ -3329,7 +3329,7 @@
     return {
       sketch: { front: sketch.front.map(l => l.map(p => p.slice())), left: sketch.left.map(l => l.map(p => p.slice())), top: sketch.top.map(l => l.map(p => p.slice())) },
       parametric: JSON.parse(JSON.stringify({ views: parametric.views, constraints: parametric.constraints, dimensions: parametric.dimensions, dependency: parametric.dependency, schemaVersion: parametric.schemaVersion, revision: parametric.revision })),
-      drawing: { key: drawing.key, pts: (drawing.pts || []).map(p => p.slice()), arc: (drawing.arc || []).map(p => p.slice()), pending: !!drawing.pending },
+      drawing: { key: drawing.key, pts: (drawing.pts || []).map(p => p.slice()), arc: (drawing.arc || []).map(p => p.slice()), pending: !!drawing.pending, chained: !!drawing.chained },
       activeSketchLoopId, activeSketchVertexId, activeSketchEdgeRef: activeSketchEdgeRef ? Object.assign({}, activeSketchEdgeRef) : null
     };
   }
@@ -3451,12 +3451,13 @@
             commitLoop(k, pts);
             return;
           }
+          if (pts.length === 0 || drawing.chained) pushSketchHistory();
+          drawing.chained = false;
           pts.push([x, y]);
           if (pts.length < 2) { redrawSketch(svg, k); return; }
           const a = pts[pts.length - 2], b = pts[pts.length - 1];
-          pushSketchHistory();
           commitOpenSegment(k, a, b);
-          drawing = { key: k, pts: [b.slice()] };
+          drawing = { key: k, pts: [b.slice()], chained: true };
           redrawSketch(svg, k);
           return;
         }
