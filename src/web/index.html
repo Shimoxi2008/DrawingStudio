@@ -123,7 +123,7 @@
   .bar-more > summary:hover{border-color:var(--accent);color:var(--accent)}
   .bar-more[open] > summary{border-color:var(--accent);color:var(--accent)}
   .bar-more-menu{
-    position:absolute;right:0;top:calc(100% + 4px);z-index:70;min-width:200px;max-width:min(360px,70vw);
+    position:absolute;right:0;top:calc(100% + 4px);z-index:70;min-width:260px;max-width:min(360px,70vw);
     background:var(--panel);border:1px solid var(--line-2);border-radius:var(--r-pop);box-shadow:var(--sh-3);
     padding:var(--sp-2);display:flex;flex-direction:column;gap:var(--sp-1);
   }
@@ -131,6 +131,16 @@
   .bar-more-menu .btn{text-align:left}
   .bar-more-menu .rowish{display:flex;align-items:center;gap:var(--sp-1);flex-wrap:wrap}
   .bar-more-menu .rowish .btn{width:auto;flex:1}
+  .bar-more-menu .more-group{
+    display:flex;flex-direction:column;gap:var(--sp-1);
+    padding-top:var(--sp-2);margin-top:var(--sp-1);border-top:1px solid var(--line);
+  }
+  .bar-more-menu .more-group:first-child{border-top:0;padding-top:0;margin-top:0}
+  .bar-more-menu .more-cap{font-size:var(--fs-aux);color:var(--ink-3);line-height:1.4;padding:0 2px}
+  .bar-more-menu .more-field{display:flex;align-items:center;gap:var(--sp-2)}
+  .bar-more-menu .more-k{flex:0 0 4.5em;font-size:var(--fs-aux);color:var(--ink-2);line-height:1.3}
+  .bar-more-menu .more-field input,.bar-more-menu .more-field select{flex:1 1 auto;width:auto;min-width:0}
+  .bar-more-menu .more-field .btn{width:auto;flex:0 0 auto}
   .app.from-mode #rightPanel,.app.from-mode #panelGrip{display:none!important}
   select,input[type=number],input[type=text]{
     font:inherit;font-size:var(--fs-ctrl);color:var(--ink);background:var(--control);
@@ -171,7 +181,22 @@
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
   }
   #sketchHint{display:none}
-  .chips{display:flex;gap:6px;padding:0 var(--sp-4) var(--sp-2);flex-wrap:nowrap;flex:0 0 auto;align-items:center;overflow-x:auto;max-width:100%}
+  /* 第二行：工具可横向滚动，视角按钮钉在右侧，窄窗也不把「左视 / 俯视」挤出画面 */
+  .chips{display:flex;gap:6px;padding:0 var(--sp-4) var(--sp-2);flex-wrap:nowrap;flex:0 0 auto;align-items:center;max-width:100%;min-width:0}
+  .chips-tools{
+    display:flex;gap:6px;align-items:center;flex:1 1 auto;min-width:0;
+    overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--ink-3) transparent;
+  }
+  .chips-tools::-webkit-scrollbar{height:6px}
+  .chips-tools::-webkit-scrollbar-thumb{background:var(--ink-3);border-radius:99px}
+  .chips-tools::-webkit-scrollbar-track{background:transparent}
+  .chips-views{display:flex;gap:6px;flex:0 0 auto;align-items:center}
+  .chips-nudge{
+    flex:0 0 auto;width:22px;height:26px;padding:0;border:1px solid var(--line-2);
+    border-radius:var(--r-ctrl);background:var(--control);color:var(--ink);cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+  .chips-nudge[hidden]{display:none}
   .chips .check{font-size:var(--fs-aux);white-space:nowrap;margin:0}
   .chips select{height:26px;font-size:var(--fs-aux);max-width:88px}
   .chip{
@@ -289,6 +314,14 @@
   .sec.collapsed > *:not(h4){display:none !important}
   .sec.collapsed{padding-bottom:0;overflow:hidden}
   .sec.collapsed h4{margin-bottom:0;border-radius:var(--r-box)}
+  /* 空画布：折叠卡收成淡一档的标题，避免一串空区块把侧栏撑满 */
+  #rightPanel.scene-empty .sec.collapsed{
+    margin-bottom:var(--sp-2);background:transparent;border-color:transparent;box-shadow:none;
+  }
+  #rightPanel.scene-empty .sec.collapsed h4{color:var(--ink-2);min-height:36px}
+  #rightPanel.scene-empty .sec.collapsed:hover{
+    border-color:var(--line-2);background:var(--raised);
+  }
 
   .row{display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-2)}
   .row label{width:56px;font-size:var(--fs-aux);color:var(--ink-2);flex:0 0 auto;white-space:nowrap}
@@ -487,7 +520,7 @@
   }
   .es-title{font-size:var(--fs-title);font-weight:700;color:var(--ink);margin-bottom:var(--sp-4)}
   .es-btns{display:flex;flex-direction:column;gap:var(--sp-2)}
-  .es-btns .btn{height:36px;line-height:34px;font-size:var(--fs-body)}
+  .es-btns .btn,.es-btns select{height:36px;line-height:34px;font-size:var(--fs-body);width:100%}
   .es-hint{margin-top:var(--sp-3);font-size:var(--fs-aux);color:var(--ink-3)}
 
   /* ---------- 布尔画布拾取浮条 ---------- */
@@ -590,6 +623,8 @@
         </div>
       </div>
       <div class="empty" id="trEmpty">未选中物体</div>
+      <!-- 没选中物体时整块藏起来，避免空画布展开一排空输入框 -->
+      <div id="trExtras">
       <!-- 轴顺序跟上面「尺寸」行一致：长 X / 宽 Z / 高 Y。两行同形输入框挨着，
            顺序错一个就是读错尺寸。 -->
       <div class="row" style="margin-top:var(--sp-2)" title="长 X / 宽 Z / 高 Y，单位 mm"><label>目标尺寸</label>
@@ -599,6 +634,7 @@
       </div>
       <button class="btn" id="applyTargetDimsBtn" style="width:100%;margin-top:var(--sp-1)">按目标尺寸缩放</button>
       <div class="note" id="modelQualityReport" style="margin-top:var(--sp-2);font-size:var(--fs-aux);line-height:1.6">选择物体后显示尺寸与网格状态</div>
+      </div>
     </section>
 
     <!-- 物体 -->
@@ -994,43 +1030,74 @@
       <details class="bar-more" id="barFromMore">
         <summary>更多</summary>
         <div class="bar-more-menu">
-          <button class="btn" id="importDxfBtn" title="导入 DXF 轮廓到草图并建形">导入 DXF</button>
-          <button class="btn" id="clearDraw">清空草图</button>
-          <button class="btn" id="coneBtn" title="画一个带孔的板作为示例">示例：带孔板</button>
-          <div class="rowish">
-            <button class="btn" id="addCircleDiameterBtn" title="对选中圆添加直径驱动尺寸">直径</button>
-            <button class="btn" id="addCircleRadiusBtn" title="对选中圆添加半径驱动尺寸">半径</button>
+          <div class="more-group">
+            <div class="more-cap">草图</div>
+            <button class="btn" id="importDxfBtn" title="导入 DXF 轮廓到草图并建形">导入 DXF</button>
+            <button class="btn" id="clearDraw">清空草图</button>
+            <button class="btn" id="coneBtn" title="画一个带孔的板作为示例">示例：带孔板</button>
           </div>
-          <div class="rowish">
-            <button class="btn" id="constrainHorizontalBtn">水平</button>
-            <button class="btn" id="constrainVerticalBtn">垂直</button>
-            <button class="btn" id="constrainConcentricBtn" title="两圆同心">同心</button>
+          <div class="more-group">
+            <div class="more-cap">尺寸与约束</div>
+            <div class="rowish">
+              <button class="btn" id="addCircleDiameterBtn" title="对选中圆添加直径驱动尺寸">直径</button>
+              <button class="btn" id="addCircleRadiusBtn" title="对选中圆添加半径驱动尺寸">半径</button>
+            </div>
+            <div class="rowish">
+              <button class="btn" id="constrainHorizontalBtn">水平</button>
+              <button class="btn" id="constrainVerticalBtn">垂直</button>
+              <button class="btn" id="constrainConcentricBtn" title="两圆同心">同心</button>
+            </div>
+            <button class="btn" id="linkViewHeightBtn" title="把主视与左视的同向高度尺寸联动">三视高度联动</button>
+            <button class="btn" id="toggleConstraintsBtn">隐藏约束</button>
+            <div class="more-field">
+              <span class="more-k">求解范围</span>
+              <select id="solverPerfMode" title="求解范围" aria-label="求解范围"><option value="incremental">增量</option><option value="full">全量参考</option></select>
+            </div>
           </div>
-          <button class="btn" id="linkViewHeightBtn" title="把主视与左视的同向高度尺寸联动">三视高度联动</button>
-          <button class="btn" id="toggleConstraintsBtn">隐藏约束</button>
-          <select id="solverPerfMode" title="求解范围"><option value="incremental">增量</option><option value="full">全量参考</option></select>
-          <label class="check"><input type="checkbox" id="sketchSnap" checked>吸附</label>
-          <label class="check"><input type="checkbox" id="autoRebuild">自动更新模型</label>
-          <div class="rowish">
-            <input type="number" id="opChamfer" value="5" step="0.5" min="0.5" aria-label="倒角距离" title="倒角距离" style="width:56px">
-            <button class="btn" id="applyChamferBtn">倒角</button>
-            <input type="number" id="opFillet" value="6" step="0.5" min="0.5" aria-label="圆角半径" title="圆角半径" style="width:56px">
-            <button class="btn" id="applyFilletBtn">圆角</button>
+          <div class="more-group">
+            <div class="more-cap">草图选项</div>
+            <label class="check"><input type="checkbox" id="sketchSnap" checked>吸附</label>
+            <label class="check"><input type="checkbox" id="autoRebuild">自动更新模型</label>
           </div>
-          <div class="rowish">
+          <div class="more-group">
+            <div class="more-cap">修形</div>
+            <div class="more-field">
+              <span class="more-k">倒角距离</span>
+              <input type="number" id="opChamfer" value="5" step="0.5" min="0.5" aria-label="倒角距离" title="倒角距离">
+              <button class="btn" id="applyChamferBtn">倒角</button>
+            </div>
+            <div class="more-field">
+              <span class="more-k">圆角半径</span>
+              <input type="number" id="opFillet" value="6" step="0.5" min="0.5" aria-label="圆角半径" title="圆角半径">
+              <button class="btn" id="applyFilletBtn">圆角</button>
+            </div>
             <button class="btn" id="applyTrimBtn" title="删除选中边，相邻两边连成一条">修剪</button>
-            <input type="number" id="opExtend" value="5" step="0.5" min="0.5" aria-label="延伸距离" title="延伸距离" style="width:56px">
-            <button class="btn" id="applyExtendBtn">延伸</button>
+            <div class="more-field">
+              <span class="more-k">延伸距离</span>
+              <input type="number" id="opExtend" value="5" step="0.5" min="0.5" aria-label="延伸距离" title="延伸距离">
+              <button class="btn" id="applyExtendBtn">延伸</button>
+            </div>
+            <div class="more-field">
+              <span class="more-k">偏移距离</span>
+              <input type="number" id="opOffset" value="5" step="0.5" aria-label="偏移距离，负数向内" title="偏移距离，负数向内">
+              <button class="btn" id="applyOffsetBtn">偏移</button>
+              <button class="btn" id="applyMirrorBtn" title="关于视图竖直中线镜像">镜像</button>
+            </div>
           </div>
-          <div class="rowish">
-            <input type="number" id="opOffset" value="5" step="0.5" aria-label="偏移距离，负数向内" title="偏移距离，负数向内" style="width:64px">
-            <button class="btn" id="applyOffsetBtn">偏移</button>
-            <button class="btn" id="applyMirrorBtn" title="关于视图竖直中线镜像">镜像</button>
-          </div>
-          <div class="rowish">
-            <select id="arrayMode" title="阵列方式"><option value="linear">线性</option><option value="circular">圆周</option></select>
-            <input type="number" id="opArrayCount" value="3" step="1" min="2" max="24" aria-label="阵列数量" title="阵列数量" style="width:56px">
-            <input type="number" id="opArraySpacing" value="20" step="1" aria-label="线性阵列间距" title="线性阵列间距" style="width:64px">
+          <div class="more-group">
+            <div class="more-cap">阵列</div>
+            <div class="more-field">
+              <span class="more-k">方式</span>
+              <select id="arrayMode" title="阵列方式" aria-label="阵列方式"><option value="linear">线性</option><option value="circular">圆周</option></select>
+            </div>
+            <div class="more-field">
+              <span class="more-k">数量</span>
+              <input type="number" id="opArrayCount" value="3" step="1" min="2" max="24" aria-label="阵列数量" title="阵列数量">
+            </div>
+            <div class="more-field">
+              <span class="more-k">线性间距</span>
+              <input type="number" id="opArraySpacing" value="20" step="1" aria-label="线性阵列间距" title="线性阵列间距，单位与草图坐标相同">
+            </div>
             <button class="btn" id="applyArrayBtn">阵列</button>
           </div>
         </div>
@@ -1043,31 +1110,36 @@
     <div class="hint" id="sketchHint">在左侧三个框里点击绘制封闭轮廓；Shift+拖动顶点可局部编辑。外轮廓内的闭合轮廓识别为孔。</div>
 
     <div class="chips" id="chipsModel">
-      <button class="chip on" data-tool="select">选择</button>
-      <select id="selModeSel" title="选择对象类型" aria-label="选择对象类型">
-        <option value="object">整体</option>
-        <option value="face">面</option>
-        <option value="edge">边</option>
-        <option value="vertex">点</option>
-      </select>
-      <select id="selFilterSel" title="选择过滤器" aria-label="选择过滤器">
-        <option value="all">不过滤</option>
-        <option value="visible">仅可见</option>
-        <option value="box">长方体</option>
-        <option value="cylinder">圆柱</option>
-        <option value="import">导入件</option>
-      </select>
-      <label class="check"><input type="checkbox" id="pierceSel">穿透选择</label>
-      <label class="check"><input type="checkbox" id="handlesOn" checked>手柄</label>
-      <button class="chip" data-tool="move">移动</button>
-      <button class="chip" data-tool="moveY" title="Y 轴移动">Y移</button>
-      <button class="chip" data-tool="moveDown" title="向下移动">下移</button>
-      <button class="chip" data-tool="rotate">旋转</button>
-      <button class="chip" data-tool="scale">缩放</button>
-      <button class="chip" data-cam="iso">立体</button>
-      <button class="chip" data-cam="front">主视</button>
-      <button class="chip" data-cam="left">左视</button>
-      <button class="chip" data-cam="top">俯视</button>
+      <div class="chips-tools" id="chipsTools">
+        <button class="chip on" data-tool="select">选择</button>
+        <select id="selModeSel" title="选择对象类型" aria-label="选择对象类型">
+          <option value="object">整体</option>
+          <option value="face">面</option>
+          <option value="edge">边</option>
+          <option value="vertex">点</option>
+        </select>
+        <select id="selFilterSel" title="选择过滤器" aria-label="选择过滤器">
+          <option value="all">不过滤</option>
+          <option value="visible">仅可见</option>
+          <option value="box">长方体</option>
+          <option value="cylinder">圆柱</option>
+          <option value="import">导入件</option>
+        </select>
+        <label class="check"><input type="checkbox" id="pierceSel">穿透选择</label>
+        <label class="check"><input type="checkbox" id="handlesOn" checked>手柄</label>
+        <button class="chip" data-tool="move">移动</button>
+        <button class="chip" data-tool="moveY" title="Y 轴移动">Y移</button>
+        <button class="chip" data-tool="moveDown" title="向下移动">下移</button>
+        <button class="chip" data-tool="rotate">旋转</button>
+        <button class="chip" data-tool="scale">缩放</button>
+      </div>
+      <button type="button" class="chips-nudge" id="chipsNudge" hidden title="后面还有工具，点此向右看" aria-label="向右滚动工具条"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6 4.5 9.5"/></svg></button>
+      <div class="chips-views">
+        <button class="chip" data-cam="iso">立体</button>
+        <button class="chip" data-cam="front">主视</button>
+        <button class="chip" data-cam="left">左视</button>
+        <button class="chip" data-cam="top">俯视</button>
+      </div>
     </div>
 
     <!-- 画布区 -->
@@ -1087,8 +1159,17 @@
             <button class="btn" id="esAdd">加一个形体</button>
             <button class="btn" id="esImport">导入 STL / OBJ</button>
             <button class="btn" id="esDrawing">照图纸建（填尺寸）</button>
+            <select id="esSample" aria-label="载入示例">
+              <option value="">载入示例…</option>
+              <optgroup label="形体示例">
+                <option value="bracket">L 形支架</option>
+                <option value="block">带孔方块</option>
+                <option value="cone">圆锥 + 圆柱孔 + 切块</option>
+                <option value="frustum">圆台 + 通孔</option>
+              </optgroup>
+            </select>
           </div>
-          <div class="es-hint">也可以按 F1 看全部快捷键</div>
+          <div class="es-hint">也可以按 F1 看全部快捷键。偏好里仍可载入示例。</div>
         </div>
       </div>
     </div>

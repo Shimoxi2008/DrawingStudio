@@ -496,6 +496,7 @@
     refreshObjectList();
     syncTransformUI();
     syncBoolSelects();
+    syncEmptySidebar();
   }
 
   /* ============================================================
@@ -812,6 +813,7 @@
     if (mode === 'from') renderPreview3D();
     const es = document.getElementById('emptyState');
     if (es) es.style.display = (objects.length === 0 && mode === 'model') ? 'grid' : 'none';
+    syncEmptySidebar();
     if (mode === 'views' && sheetPreviewOn) renderSheetPreview();
   }
 
@@ -848,8 +850,16 @@
   function syncTransformUI() {
     const o = activeObj();
     const trBox = document.getElementById('trBox'), trEmpty = document.getElementById('trEmpty');
-    if (!o) { trBox.style.display = 'none'; trEmpty.style.display = 'block'; return; }
-    trBox.style.display = 'block'; trEmpty.style.display = 'none';
+    const trExtras = document.getElementById('trExtras');
+    if (!o) {
+      trBox.style.display = 'none';
+      trEmpty.style.display = 'block';
+      if (trExtras) trExtras.style.display = 'none';
+      return;
+    }
+    trBox.style.display = 'block';
+    trEmpty.style.display = 'none';
+    if (trExtras) trExtras.style.display = 'block';
     const p = o.mesh.position, r = o.mesh.rotation, s = o.mesh.scale;
     const g = o.mesh.geometry; g.computeBoundingBox();
     const bb = g.boundingBox;
@@ -1892,18 +1902,35 @@
 
   /* ---------- 空状态引导 / 标题栏弹层 / 图纸预览就地编辑 ---------- */
   let sheetPreviewOn = false;
-  function flashSec(el) {
-    if (!el) return;
-    el.style.boxShadow = '0 0 0 2px var(--accent),0 0 18px var(--glow)';
-    setTimeout(() => { el.style.boxShadow = ''; }, 1200);
-  }
   function bindEmptyState() {
     const add = document.getElementById('esAdd');
     const imp = document.getElementById('esImport');
     const drw = document.getElementById('esDrawing');
-    if (add) add.onclick = () => { const lib = document.getElementById('secLib'); if (lib) { lib.scrollIntoView({ behavior: 'smooth', block: 'center' }); flashSec(lib); } };
+    if (add) add.onclick = () => openSection('secLib');
     if (imp) imp.onclick = () => { const b = document.getElementById('importMeshBtn'); if (b) b.click(); };
-    if (drw) drw.onclick = () => { const s = document.getElementById('secDrawing'); if (s) { s.scrollIntoView({ behavior: 'smooth', block: 'center' }); flashSec(s); } };
+    if (drw) drw.onclick = () => openSection('secDrawing');
+    const esSample = document.getElementById('esSample');
+    if (esSample && window.ProjectFile && typeof ProjectFile.sampleProjects === 'function') {
+      const group = document.createElement('optgroup');
+      group.label = '示例项目';
+      ProjectFile.sampleProjects().forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = 'proj:' + p.id;
+        opt.textContent = p.name;
+        group.appendChild(opt);
+      });
+      esSample.appendChild(group);
+    }
+    if (esSample) esSample.onchange = () => {
+      const v = esSample.value;
+      esSample.value = '';
+      if (!v) return;
+      if (v.indexOf('proj:') === 0) { loadSample(v.slice(5)); return; }
+      const sel = document.getElementById('sampleSel');
+      if (!sel) return;
+      sel.value = v;
+      sel.dispatchEvent(new Event('change'));
+    };
   }
   const TB_FIELDS = [['tbTitle', 'title'], ['tbNo', 'drawingNo'], ['tbMaterial', 'material'], ['tbBy', 'drawnBy'], ['tbDate', 'date'], ['tbCheck', 'checkedBy'], ['tbIndex', 'sheetIndex']];
   const TB_SCALES = ['fit', '1:1', '1:2', '1:5', '1:10', '2:1', '5:1'];
@@ -2410,12 +2437,36 @@
     return target;
   }
 
+  /* 空画布没有可变换的物体：收起「变换」，侧栏只留一列标题。
+     用户自己点开过变换则保持。出现选中物体、且没有别的分区展开时，再把变换打开。 */
+  let relaxTransformOnSelect = true;
+  function syncEmptySidebar() {
+    const panel = document.getElementById('rightPanel');
+    const empty = objects.length === 0;
+    if (panel) panel.classList.toggle('scene-empty', empty);
+    const tr = document.getElementById('secTransform');
+    if (!tr) return;
+    if (empty) {
+      if (tr.dataset.userOpen !== '1' && !tr.classList.contains('collapsed')) {
+        tr.classList.add('collapsed');
+        savePanelSecs();
+      }
+      relaxTransformOnSelect = tr.dataset.userOpen !== '1';
+      return;
+    }
+    if (!relaxTransformOnSelect || !activeId) return;
+    relaxTransformOnSelect = false;
+    if (!tr.classList.contains('collapsed')) return;
+    const otherOpen = panelSecs().some(s => s !== tr && s.offsetParent !== null && !s.classList.contains('collapsed'));
+    if (!otherOpen) expandPanelSec('secTransform');
+  }
+
   function bindPanel() {
     const KEY = SEC_KEY;
     let collapsed = null;
     try { collapsed = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { collapsed = null; }
     if (!Array.isArray(collapsed)) {
-      collapsed = ['secObj', 'secBool', 'secCut', 'secRepair', 'secFeature', 'secDrawing', 'secLib'];
+      collapsed = ['secTransform', 'secObj', 'secBool', 'secCut', 'secRepair', 'secFeature', 'secDrawing', 'secLib'];
     }
     const secs = panelSecs();
     secs.forEach(sec => {
@@ -2437,11 +2488,16 @@
         if (!h) return;
         const sec = h.parentElement;
         if (!sec || !sec.classList.contains('sec') || !sec.id) return;
-        if (sec.classList.contains('collapsed')) { expandPanelSec(sec.id); return; }
+        if (sec.classList.contains('collapsed')) {
+          if (sec.id === 'secTransform') sec.dataset.userOpen = '1';
+          expandPanelSec(sec.id);
+          return;
+        }
         /* 只剩这一块可见时不许收（三视图页就只有「视图选项」一块），否则面板变空白且无标题可点回来 */
         const others = panelSecs().filter(s => s !== sec && s.offsetParent !== null);
         if (!others.length) return;
         sec.classList.add('collapsed');
+        if (sec.id === 'secTransform') delete sec.dataset.userOpen;
         savePanelSecs();
       });
     }
@@ -3101,6 +3157,25 @@
     return { minX, maxX, minY, maxY };
   }
 
+  /* 轴测取景。透视相机看向包围球球心。
+     球与视锥相切的距离是 R / sin(半角)。原先用未归一化的 (0.62, 0.5, 0.7)×3.1R，
+     实际只有约 3.29R，30° 垂直视场要约 3.86R 才贴边，近端底边会被视口裁掉。 */
+  function frameIsoCamera(cam, sphere, w, h) {
+    const dir = new THREE.Vector3(0.62, 0.5, 0.7).normalize();
+    const aspect = Math.max(0.25, w / Math.max(1, h));
+    const vHalf = (cam.fov * Math.PI / 180) / 2;
+    const hHalf = Math.atan(Math.tan(vHalf) * aspect);
+    const limit = Math.min(vHalf, hHalf);
+    const radius = Math.max(1, sphere.radius);
+    const dist = (radius / Math.sin(limit)) * 1.16;
+    cam.aspect = aspect;
+    cam.near = Math.max(0.05, dist - radius * 4);
+    cam.far = dist + radius * 8;
+    cam.position.copy(sphere.center).addScaledVector(dir, dist);
+    cam.lookAt(sphere.center);
+    cam.updateProjectionMatrix();
+  }
+
   /* ---------- 立体对照 ---------- */
   let prevRenderer = null;
   function renderSolidPreview() {
@@ -3123,7 +3198,7 @@
     cell.appendChild(cv);
     const w = Math.max(80, cell.clientWidth), h = Math.max(80, cell.clientHeight);
 
-    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, preserveDrawingBuffer: true });
     // 与浅色同一套清晰度：固定 2x 像素比，避免暗色主题下发糊
     r.setPixelRatio(2);
     r.setSize(w, h, true);
@@ -3157,9 +3232,7 @@
     const bb = new THREE.Box3().setFromObject(grp);
     const sp = bb.getBoundingSphere(new THREE.Sphere());
     const c = new THREE.PerspectiveCamera(30, w / h, 1, 8000);
-    const d = Math.max(20, sp.radius) * 3.1;
-    c.position.set(sp.center.x + d * .62, sp.center.y + d * .5, sp.center.z + d * .7);
-    c.lookAt(sp.center);
+    frameIsoCamera(c, sp, w, h);
     r.render(sc, c);
 
     if (prevRenderer && prevRenderer !== r) { try { prevRenderer.dispose(); } catch (e) {} }
@@ -4167,7 +4240,7 @@
     const w = Math.max(80, host.clientWidth);
     const h = Math.max(80, host.clientHeight);
     if (sketchPrevRenderer) { try { sketchPrevRenderer.dispose(); } catch (e) {} }
-    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, preserveDrawingBuffer: true });
     r.setPixelRatio(Math.min(devicePixelRatio, 2));
     r.setSize(w, h, true);   // true = 同时更新 canvas 的 CSS 尺寸
     r.setClearColor(0xfaf8f3, 1);
@@ -4189,9 +4262,7 @@
     const bb = new THREE.Box3().setFromObject(grp);
     const sp = bb.getBoundingSphere(new THREE.Sphere());
     const c = new THREE.PerspectiveCamera(30, w / h, 1, 8000);
-    const d = Math.max(20, sp.radius) * 3.0;
-    c.position.set(sp.center.x + d * .62, sp.center.y + d * .5, sp.center.z + d * .72);
-    c.lookAt(sp.center);
+    frameIsoCamera(c, sp, w, h);
     r.render(sc, c);
     sketchPrevRenderer = r;
   }
@@ -5575,10 +5646,15 @@
   const axisWidget = document.getElementById('axisWidget');
   function drawAxisWidget() {
     const cx = 20, cy = 26, L = 12;
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    /* 三轴分开：X 红、Y 绿、Z 蓝。深色画布上用亮一档，避免蓝字沉进底色。 */
+    const axisColor = dark
+      ? { x: '#FF8B73', y: '#5DDB8F', z: '#7DB3F2' }
+      : { x: '#C4472E', y: '#1F7A46', z: '#1D4F91' };
     const dirs = [
-      { v: new V3(1, 0, 0), c: '#B4472A', t: 'X' },
-      { v: new V3(0, 1, 0), c: '#1D4F91', t: 'Y' },
-      { v: new V3(0, 0, 1), c: '#1D4F91', t: 'Z' }
+      { v: new V3(1, 0, 0), c: axisColor.x, t: 'X' },
+      { v: new V3(0, 1, 0), c: axisColor.y, t: 'Y' },
+      { v: new V3(0, 0, 1), c: axisColor.z, t: 'Z' }
     ];
     const rot = new THREE.Matrix4().extractRotation(camera.matrixWorldInverse);
     let h = '';
@@ -5789,7 +5865,28 @@
     camera.aspect = r.width / r.height;
     camera.updateProjectionMatrix();
   }
-  window.addEventListener('resize', () => { resize(); if (mode === 'views') renderViews(); });
+  function syncChipsToolsOverflow() {
+    const sc = document.getElementById('chipsTools');
+    const nudge = document.getElementById('chipsNudge');
+    if (!sc) return;
+    const more = sc.scrollWidth - sc.clientWidth - sc.scrollLeft > 4;
+    sc.classList.toggle('can-scroll-right', more);
+    if (nudge) {
+      if (more) nudge.removeAttribute('hidden');
+      else nudge.setAttribute('hidden', '');
+    }
+  }
+  const chipsToolsEl = document.getElementById('chipsTools');
+  const chipsNudgeEl = document.getElementById('chipsNudge');
+  if (chipsToolsEl) chipsToolsEl.addEventListener('scroll', syncChipsToolsOverflow, { passive: true });
+  if (chipsNudgeEl && chipsToolsEl) {
+    chipsNudgeEl.onclick = () => {
+      chipsToolsEl.scrollBy({ left: 140, behavior: 'smooth' });
+      setTimeout(syncChipsToolsOverflow, 220);
+    };
+  }
+  window.addEventListener('resize', () => { resize(); syncChipsToolsOverflow(); if (mode === 'views') renderViews(); });
+  requestAnimationFrame(syncChipsToolsOverflow);
 
   (function loop() {
     if (mode === 'model') renderer.render(scene, camera);
@@ -6037,7 +6134,7 @@
     let start = null;
     const overlay = document.createElement('div');
     overlay.id = 'boxSelRect';
-    overlay.style.cssText = 'position:fixed;border:1px solid #1D4F91;background:rgba(47,106,79,.08);pointer-events:none;display:none;z-index:40';
+    overlay.style.cssText = 'position:fixed;border:1px solid var(--accent);background:rgba(29,79,145,.08);background:color-mix(in srgb, var(--accent) 8%, transparent);pointer-events:none;display:none;z-index:40';
     document.body.appendChild(overlay);
 
     canvas.addEventListener('pointerdown', e => {
