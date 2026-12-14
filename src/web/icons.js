@@ -312,6 +312,7 @@
     clearDraw: 'trash',
     coneBtn: 'bulb',
     addSketchDimensionBtn: 'ruler',
+    sketchUndoBtn: 'undo',
     constrainHorizontalBtn: 'constrainH',
     constrainVerticalBtn: 'constrainV',
     toggleConstraintsBtn: 'eyeoff',

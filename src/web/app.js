@@ -1789,7 +1789,9 @@
     if (key !== 'z' && key !== 'y') return;
     const t = e.target;
     const tag = t && t.tagName ? t.tagName.toLowerCase() : '';
-    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) {
+      if (!(t && t.id === 'sketchLenInput')) return;
+    }
     const onFrom = !!(document.getElementById('barFrom') && document.getElementById('barFrom').style.display !== 'none');
     if (key === 'y' || (key === 'z' && e.shiftKey)) {
       e.preventDefault();
@@ -3577,8 +3579,16 @@
     fw.id = 'fromWrapHost';
     fw.style.display = 'none';
     fw.innerHTML = `
+      <div class="sketch-narrow-bar" id="sketchNarrowBar">
+        <div class="sketch-view-switch" role="tablist" aria-label="草图视图">
+          <button type="button" role="tab" data-sketch-view="front" class="on" aria-selected="true">主视图<span class="ink-dot" hidden></span></button>
+          <button type="button" role="tab" data-sketch-view="left" aria-selected="false">左视图<span class="ink-dot" hidden></span></button>
+          <button type="button" role="tab" data-sketch-view="top" aria-selected="false">俯视图<span class="ink-dot" hidden></span></button>
+        </div>
+        <button type="button" class="btn" id="sketchPreviewToggle" aria-pressed="false">三维预览</button>
+      </div>
       <div class="drawcol">
-        <div class="dbox" data-dbox="front">
+        <div class="dbox is-active is-shown" data-dbox="front">
           <div class="cap">主视图 · 从前向后</div><div class="clr" data-clr="front">清除</div><svg></svg>
         </div>
         <div class="dbox" data-dbox="left">
@@ -3650,6 +3660,11 @@
   let drawing = { key: null, pts: [] };
   let activeSketchLoopId = null, activeSketchVertexId = null, activeSketchEdgeRef = null, constraintsVisible = true;
   let drawingTool='polyline', dragVertex=null, dragSnapshot=null;
+  let circleMode = 'center';
+  let sketchHover = null, sketchAim = null, sketchLen = null;
+  let sketchViewFocus = 'front', sketchPreviewOpen = false;
+  let sketchClickStamp = { t: 0, x: 0, y: 0, added: false };
+  let sketchRedrawRaf = 0, sketchPreviewKey = null, sketchKeysBound = false;
   const sketchHistory = [];
   const sketchFuture = [];
   const SKETCH_HISTORY_MAX = 40;
@@ -3686,6 +3701,8 @@
     parametric.schemaVersion = snap.parametric.schemaVersion || 1;
     parametric.revision = snap.parametric.revision || 0;
     drawing = snap.drawing || { key: null, pts: [] };
+    clearSketchLen();
+    sketchHover = null;
     activeSketchLoopId = snap.activeSketchLoopId || null;
     activeSketchVertexId = snap.activeSketchVertexId || null;
     activeSketchEdgeRef = snap.activeSketchEdgeRef || null;
@@ -3734,6 +3751,625 @@
   let sketchScaleLock = 0;
   function releaseSketchScaleLock() { sketchScaleLock = 0; }
 
+  /* ---------- 草图绘制：预览、吸附反馈、Esc、长度输入 ---------- */
+  const SKETCH_TOOL_NAME = {
+    polyline: '折线', line: '直线', arc: '圆弧', rectangle: '矩形',
+    centerRect: '中心矩形', circle: '圆', polygon: '正多边形'
+  };
+  const SKETCH_SNAP_NAME = { vertex: '端点', 'axis-h': '水平', 'axis-v': '垂直', grid: '网格' };
+  const SKETCH_NARROW_MQ = '(max-width: 760px)';
+
+  function sketchDrawActive() {
+    if (!drawing || !drawing.key) return false;
+    if (drawing.pts && drawing.pts.length) return true;
+    if (drawing.arc && drawing.arc.length) return true;
+    return !!drawing.pending;
+  }
+  function svgEsc(s) {
+    return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+  function pointAtLength(ax, ay, bx, by, len) {
+    const dx = bx - ax, dy = by - ay;
+    const d = Math.hypot(dx, dy);
+    if (!(d > 1e-6)) return [ax + len, ay];
+    return [ax + dx / d * len, ay + dy / d * len];
+  }
+  function currentAnchor() {
+    if (!drawing || !drawing.key) return null;
+    if (drawingTool === 'arc') {
+      const a = drawing.arc || [];
+      return a.length ? a[a.length - 1] : null;
+    }
+    if (drawing.pts && drawing.pts.length) return drawing.pts[drawing.pts.length - 1];
+    return null;
+  }
+  function constrainPoint(anchor, aim, len) {
+    if (!anchor || !aim || !len || !(len.value > 0)) return null;
+    const ax = anchor[0], ay = anchor[1];
+    if ((drawingTool === 'rectangle' || drawingTool === 'centerRect') && len.value2 > 0) {
+      const sx = aim.x >= ax ? 1 : -1;
+      const sy = aim.y >= ay ? 1 : -1;
+      return { x: ax + sx * len.value, y: ay + sy * len.value2, locked: true };
+    }
+    const p = pointAtLength(ax, ay, aim.x, aim.y, len.value);
+    return { x: p[0], y: p[1], locked: true };
+  }
+  function sketchLenLabel() {
+    if (drawingTool === 'circle') return circleMode === 'diameter' ? '直径' : '半径';
+    if (drawingTool === 'rectangle' || drawingTool === 'centerRect') return '宽,高';
+    return '长度';
+  }
+  function clearSketchLen() {
+    sketchLen = null;
+    const box = document.getElementById('sketchLenFloat');
+    const inp = document.getElementById('sketchLenInput');
+    if (box) { box.classList.remove('is-on'); box.hidden = true; }
+    if (inp) inp.value = '';
+  }
+  function setSketchLenFromText(text) {
+    const cleaned = String(text || '').replace(/[^\d., ]/g, '');
+    const parts = cleaned.split(/[, ]+/).map(s => s.trim()).filter(Boolean);
+    const nums = parts.map(Number).filter(n => Number.isFinite(n));
+    sketchLen = {
+      text: cleaned,
+      value: nums.length && nums[0] > 0 ? nums[0] : null,
+      value2: nums.length > 1 && nums[1] > 0 ? nums[1] : null
+    };
+    const box = document.getElementById('sketchLenFloat');
+    const inp = document.getElementById('sketchLenInput');
+    const lab = document.getElementById('sketchLenLabel');
+    if (lab) lab.textContent = sketchLenLabel();
+    if (inp && document.activeElement !== inp && inp.value !== cleaned) inp.value = cleaned;
+    if (inp && document.activeElement === inp && inp.value !== cleaned) {
+      const pos = inp.selectionStart;
+      inp.value = cleaned;
+      try { inp.setSelectionRange(pos, pos); } catch (e) {}
+    }
+    if (box) { box.hidden = false; box.classList.add('is-on'); }
+    placeSketchLenFloat();
+  }
+  function placeSketchLenFloat() {
+    const box = document.getElementById('sketchLenFloat');
+    if (!box || box.hidden) return;
+    const src = sketchHover || sketchAim;
+    if (!src || !src.clientX) return;
+    const w = box.offsetWidth || 140;
+    const h = box.offsetHeight || 28;
+    let left = src.clientX + 16;
+    let top = src.clientY + 18;
+    if (left + w > window.innerWidth - 8) left = src.clientX - w - 12;
+    if (top + h > window.innerHeight - 8) top = src.clientY - h - 12;
+    box.style.left = Math.max(8, left) + 'px';
+    box.style.top = Math.max(8, top) + 'px';
+  }
+  function readSketchPointer(box, clientX, clientY, k) {
+    const pt = sketchSvgPoint(box, clientX, clientY);
+    if (!pt) return null;
+    let x = pt[0], y = pt[1];
+    if (x < -2 || y < -2 || x > 102 || y > 102) return null;
+    if (!snapEnabled()) return { x, y, type: 'free' };
+    const vertices = [];
+    Object.values(parametric.views).forEach(loops => {
+      (loops || []).forEach(l => (l.vertices || []).forEach(v => vertices.push([v.x, v.y])));
+    });
+    if (drawing && drawing.key === k && drawing.pts) drawing.pts.forEach(p => vertices.push(p));
+    const last = drawing && drawing.key === k && drawing.pts && drawing.pts.length ? drawing.pts[drawing.pts.length - 1] : null;
+    const snap = SketchOps.snapPoint(x, y, { vertices, last, tolerance: 3.2, grid: 5 });
+    return { x: snap.x, y: snap.y, type: snap.type || 'free' };
+  }
+  function aimedPointer(k) {
+    if (sketchHover && sketchHover.key === k) return sketchHover;
+    if (sketchAim && sketchAim.key === k) return sketchAim;
+    return null;
+  }
+  function previewCursor(k) {
+    const src = sketchHover && sketchHover.key === k ? sketchHover : null;
+    if (!src) return null;
+    const anchor = drawing && drawing.key === k ? currentAnchor() : null;
+    const locked = anchor ? constrainPoint(anchor, src, sketchLen) : null;
+    if (locked) return locked;
+    return { x: src.x, y: src.y, locked: false };
+  }
+  function scheduleSketchPreview(k) {
+    sketchPreviewKey = k;
+    if (sketchRedrawRaf) return;
+    sketchRedrawRaf = requestAnimationFrame(() => {
+      sketchRedrawRaf = 0;
+      const key = sketchPreviewKey;
+      const svg = key && document.querySelector('[data-dbox="' + key + '"] svg');
+      if (svg) redrawSketch(svg, key);
+      updateSketchCmd();
+      placeSketchLenFloat();
+    });
+  }
+  function sketchPhase() {
+    const on = sketchDrawActive();
+    if (drawingTool === 'line') return on ? '点选终点' : '点选起点';
+    if (drawingTool === 'polyline') return on ? '下一点' : '点选起点';
+    if (drawingTool === 'arc') {
+      const n = (drawing.arc || []).length;
+      return n <= 0 ? '第一点' : n === 1 ? '第二点' : '第三点';
+    }
+    if (drawingTool === 'rectangle') return drawing.pending ? '对角点' : '第一角';
+    if (drawingTool === 'centerRect') return drawing.pending ? '点选中心' : '点选角点';
+    if (drawingTool === 'polygon') return drawing.pending ? '对角方向' : '第一点';
+    if (drawingTool === 'circle') {
+      if (circleMode === 'diameter') return drawing.pending ? '直径另一端' : '直径一端';
+      return drawing.pending ? '点选半径' : '点选圆心';
+    }
+    return '点选起点';
+  }
+  function updateSketchCmd() {
+    const el = document.getElementById('sketchCmd');
+    if (!el) return;
+    const name = SKETCH_TOOL_NAME[drawingTool] || '草图';
+    let text = name + ' · ' + sketchPhase();
+    const snapName = sketchHover && SKETCH_SNAP_NAME[sketchHover.type];
+    if (snapName) text += ' · ' + snapName + '吸附';
+    if (sketchLen && sketchLen.text) text += ' · ' + sketchLenLabel() + ' ' + sketchLen.text;
+    el.textContent = text;
+    el.title = 'Esc 取消这一笔 · Enter 确认长度或结束折线 · 点起点闭合';
+  }
+  function syncCircleModeUi() {
+    const el = document.getElementById('circleMode');
+    if (!el) return;
+    el.classList.toggle('is-on', drawingTool === 'circle');
+    if (el.value !== circleMode) el.value = circleMode;
+  }
+  function syncSketchViewDots() {
+    document.querySelectorAll('[data-sketch-view]').forEach(b => {
+      const key = b.dataset.sketchView;
+      const dot = b.querySelector('.ink-dot');
+      const n = sketch[key] ? sketch[key].length : 0;
+      if (dot) dot.hidden = n === 0;
+      b.title = (VIEW_LABEL[key] || key) + (n ? ' · 已有 ' + n + ' 条' : ' · 空');
+    });
+  }
+  function applySketchFrame() {
+    const wrap = document.getElementById('fromWrapHost');
+    if (!wrap) return;
+    const narrow = window.matchMedia(SKETCH_NARROW_MQ).matches;
+    wrap.classList.toggle('is-narrow', narrow);
+    wrap.classList.toggle('is-preview-open', !!(narrow && sketchPreviewOpen));
+    ['front', 'left', 'top'].forEach(key => {
+      const box = document.querySelector('[data-dbox="' + key + '"]');
+      if (!box) return;
+      const shown = !narrow || key === sketchViewFocus;
+      box.classList.toggle('is-shown', shown);
+      if (narrow && shown) box.classList.add('is-active');
+    });
+    document.querySelectorAll('[data-sketch-view]').forEach(b => {
+      const on = b.dataset.sketchView === sketchViewFocus;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    syncSketchViewDots();
+    const tog = document.getElementById('sketchPreviewToggle');
+    if (tog) {
+      const open = narrow && sketchPreviewOpen;
+      tog.textContent = open ? '返回草图' : '三维预览';
+      tog.setAttribute('aria-pressed', open ? 'true' : 'false');
+      tog.title = open ? '返回当前草图' : '展开三维预览';
+    }
+  }
+  function focusSketchView(key) {
+    if (!key) return;
+    sketchViewFocus = key;
+    sketchPreviewOpen = false;
+    document.querySelectorAll('[data-dbox]').forEach(n => n.classList.toggle('is-active', n.dataset.dbox === key));
+    applySketchFrame();
+  }
+  function setSketchPreview(open) {
+    sketchPreviewOpen = !!open;
+    applySketchFrame();
+    if (sketchPreviewOpen && window.matchMedia(SKETCH_NARROW_MQ).matches) {
+      requestAnimationFrame(() => requestAnimationFrame(() => renderPreview3D()));
+    }
+  }
+  function cancelSketchDraw() {
+    const had = sketchDrawActive() || !!(sketchLen && sketchLen.text);
+    drawing = { key: null, pts: [], arc: [] };
+    clearSketchLen();
+    sketchHover = null;
+    ['front', 'left', 'top'].forEach(key => {
+      const svg = document.querySelector('[data-dbox="' + key + '"] svg');
+      if (svg) redrawSketch(svg, key);
+    });
+    updateSketchCmd();
+    if (had) toast('已取消当前绘制');
+  }
+  function finishOpenChain(k) {
+    const pts = (drawing.pts || []).slice();
+    const svg = document.querySelector('[data-dbox="' + k + '"] svg');
+    if (pts.length < 2) {
+      drawing = { key: null, pts: [] };
+      clearSketchLen();
+      if (svg) redrawSketch(svg, k);
+      updateSketchCmd();
+      return;
+    }
+    pushSketchHistory();
+    clearSketchLen();
+    drawing = { key: null, pts: [] };
+    let n = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const before = sketch[k].length;
+      commitOpenSegment(k, pts[i - 1], pts[i], { silent: true });
+      if (sketch[k].length > before) n++;
+    }
+    updateSketchCmd();
+    toast(n ? (VIEW_LABEL[k] + ' · 已结束折线（' + n + ' 段）') : '线段过短');
+  }
+  function arcLoopFrom3(three) {
+    const info = SketchOps.arcFrom3Points(three[0], three[1], three[2]);
+    if (!info) return null;
+    const cx = info.center[0], cy = info.center[1];
+    const ang = p2 => Math.atan2(p2[1] - cy, p2[0] - cx);
+    let aStart = ang(three[0]);
+    let sweep = ang(three[2]) - aStart;
+    while (sweep > Math.PI) sweep -= Math.PI * 2;
+    while (sweep < -Math.PI) sweep += Math.PI * 2;
+    let midOff = ang(three[1]) - aStart;
+    while (midOff > Math.PI) midOff -= Math.PI * 2;
+    while (midOff < -Math.PI) midOff += Math.PI * 2;
+    if (Math.sign(midOff) !== Math.sign(sweep) || Math.abs(midOff) > Math.abs(sweep)) {
+      sweep = sweep > 0 ? sweep - Math.PI * 2 : sweep + Math.PI * 2;
+    }
+    return SketchOps.arcPoints(cx, cy, info.r, aStart, aStart + sweep, 16);
+  }
+  function buildTwoPointLoop(p0, x, y) {
+    if (drawingTool === 'rectangle') return [[p0[0], p0[1]], [x, p0[1]], [x, y], [p0[0], y]];
+    if (drawingTool === 'centerRect') return [[p0[0], p0[1]], [x * 2 - p0[0], p0[1]], [x * 2 - p0[0], y * 2 - p0[1]], [p0[0], y * 2 - p0[1]]];
+    if (drawingTool === 'circle') {
+      if (circleMode === 'diameter') return circlePts((p0[0] + x) / 2, (p0[1] + y) / 2, Math.hypot(x - p0[0], y - p0[1]) / 2, 48);
+      return circlePts(p0[0], p0[1], Math.hypot(x - p0[0], y - p0[1]), 48);
+    }
+    const n = 6;
+    const cx = (p0[0] + x) / 2, cy = (p0[1] + y) / 2, rad = Math.hypot(x - p0[0], y - p0[1]) / 2;
+    return circlePts(cx, cy, rad, n);
+  }
+  function twoPointTooSmall(p0, x, y) {
+    if (drawingTool === 'circle') {
+      const r = circleMode === 'diameter' ? Math.hypot(x - p0[0], y - p0[1]) / 2 : Math.hypot(x - p0[0], y - p0[1]);
+      return r < 0.6;
+    }
+    if (drawingTool === 'polygon') return Math.hypot(x - p0[0], y - p0[1]) < 1.2;
+    return Math.abs(x - p0[0]) < 0.6 || Math.abs(y - p0[1]) < 0.6;
+  }
+  function overlayBlocksSketchKeys() {
+    if (window.CommandPalette && typeof CommandPalette.isOpen === 'function' && CommandPalette.isOpen()) return true;
+    const ids = ['shortcuts', 'dgpOverlay', 'aiKeyDialog', 'onboard'];
+    for (let i = 0; i < ids.length; i++) {
+      const el = document.getElementById(ids[i]);
+      if (el && el.style.display && el.style.display !== 'none') return true;
+    }
+    if (document.getElementById('tut-mask') || document.getElementById('splashOverlay')) return true;
+    return false;
+  }
+  function confirmSketchEnter() {
+    const k = drawing.key;
+    if (!k) return;
+    const svg = document.querySelector('[data-dbox="' + k + '"] svg');
+    const aim = aimedPointer(k);
+    const anchor = currentAnchor();
+    if (sketchLen && sketchLen.value > 0 && anchor && aim && drawing.key === k) {
+      const p = constrainPoint(anchor, aim, sketchLen);
+      if (p) {
+        clearSketchLen();
+        placeSketchPoint(k, p.x, p.y, svg);
+        return;
+      }
+    }
+    if (drawingTool === 'polyline' && drawing.pts && drawing.pts.length >= 2) {
+      finishOpenChain(k);
+      return;
+    }
+    if (drawingTool === 'line' && drawing.pts && drawing.pts.length) {
+      drawing = { key: null, pts: [] };
+      clearSketchLen();
+      if (svg) redrawSketch(svg, k);
+      updateSketchCmd();
+      toast('直线已结束');
+      return;
+    }
+    if (sketchLen && sketchLen.value > 0) toast('移动指针确定方向，再按 Enter');
+  }
+  function onSketchKey(e) {
+    if (mode !== 'from') return;
+    const t = e.target;
+    const tag = t && t.tagName ? t.tagName.toUpperCase() : '';
+    const ours = !!(t && t.id === 'sketchLenInput');
+    if (!ours && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable))) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      if (ours && (e.key === 'z' || e.key === 'Z' || e.key === 'y' || e.key === 'Y')) {
+        e.preventDefault();
+        e.stopPropagation();
+        const key = String(e.key || '').toLowerCase();
+        if (key === 'y' || (key === 'z' && e.shiftKey)) {
+          if (typeof window.__dsRedoSketch === 'function') window.__dsRedoSketch();
+        } else if (typeof window.__dsUndoSketch === 'function') window.__dsUndoSketch();
+      }
+      return;
+    }
+    if (overlayBlocksSketchKeys()) return;
+    if (e.key === 'Escape') {
+      if (!sketchDrawActive() && !(sketchLen && sketchLen.text)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      cancelSketchDraw();
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (!sketchDrawActive()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      confirmSketchEnter();
+      return;
+    }
+    if (e.key === 'Backspace') {
+      if (ours) return;
+      if (!sketchLen) return;
+      e.preventDefault();
+      const next = sketchLen.text.slice(0, -1);
+      if (!next) clearSketchLen();
+      else setSketchLenFromText(next);
+      if (drawing.key) scheduleSketchPreview(drawing.key);
+      else updateSketchCmd();
+      return;
+    }
+    if (/^[0-9]$/.test(e.key) || e.key === '.' || e.key === ',' || e.key === ' ') {
+      if (!sketchDrawActive()) return;
+      if (ours) return;
+      e.preventDefault();
+      setSketchLenFromText((sketchLen && sketchLen.text ? sketchLen.text : '') + e.key);
+      const inp = document.getElementById('sketchLenInput');
+      if (inp) inp.focus();
+      if (drawing.key) scheduleSketchPreview(drawing.key);
+    }
+  }
+  function bindSketchKeys() {
+    if (sketchKeysBound) return;
+    sketchKeysBound = true;
+    window.addEventListener('keydown', onSketchKey, true);
+    const inp = document.getElementById('sketchLenInput');
+    if (inp) inp.addEventListener('input', () => {
+      setSketchLenFromText(inp.value);
+      if (drawing.key) scheduleSketchPreview(drawing.key);
+      else updateSketchCmd();
+    });
+  }
+  function snapMarkSvg(x, y, type) {
+    const c = '#1D4F91';
+    let mark = '';
+    if (type === 'vertex') {
+      mark = `<rect x="${x - 1.35}" y="${y - 1.35}" width="2.7" height="2.7" fill="none" stroke="${c}" stroke-width=".45" pointer-events="none"/>`;
+    } else {
+      mark = `<path d="M${x - 1.5} ${y}H${x + 1.5}M${x} ${y - 1.5}V${y + 1.5}" fill="none" stroke="${c}" stroke-width=".4" pointer-events="none"/>`;
+    }
+    const name = SKETCH_SNAP_NAME[type] || '';
+    if (name) mark += `<text x="${x + 2.1}" y="${y - 1.8}" font-size="3" fill="${c}" pointer-events="none">${name}</text>`;
+    return mark;
+  }
+  function previewSizeText(ax, ay, x, y) {
+    if (drawingTool === 'circle' && circleMode !== 'diameter') return 'R' + Math.hypot(x - ax, y - ay).toFixed(1);
+    if (drawingTool === 'circle') return 'ø' + Math.hypot(x - ax, y - ay).toFixed(1);
+    if (drawingTool === 'rectangle') return Math.abs(x - ax).toFixed(1) + '×' + Math.abs(y - ay).toFixed(1);
+    if (drawingTool === 'centerRect') return (Math.abs(x - ax) * 2).toFixed(1) + '×' + (Math.abs(y - ay) * 2).toFixed(1);
+    return Math.hypot(x - ax, y - ay).toFixed(1);
+  }
+  function sketchPreviewSvg(k) {
+    const hover = sketchHover && sketchHover.key === k ? sketchHover : null;
+    let h = '';
+    if (hover && hover.type && hover.type !== 'free') h += snapMarkSvg(hover.x, hover.y, hover.type);
+    if (!drawing || drawing.key !== k) return h;
+    const cur = previewCursor(k);
+    if (!cur) return h;
+    const x = cur.x, y = cur.y;
+    const dash = 'stroke="#1D4F91" stroke-width=".55" fill="none" stroke-dasharray="1.6 .9" stroke-linecap="round" pointer-events="none"';
+    const tag = (ax, ay) => {
+      const label = previewSizeText(ax, ay, x, y);
+      const mx = (ax + x) / 2, my = (ay + y) / 2;
+      const dx = x - ax, dy = y - ay;
+      const d = Math.hypot(dx, dy) || 1;
+      const ox = -dy / d * 3.4, oy = dx / d * 3.4;
+      return `<text x="${mx + ox}" y="${my + oy}" font-size="3.1" fill="#1D4F91" text-anchor="middle" pointer-events="none">${svgEsc(label)}</text>`;
+    };
+    if ((drawingTool === 'line' || drawingTool === 'polyline') && drawing.pts && drawing.pts.length) {
+      const a = drawing.pts[drawing.pts.length - 1];
+      h += `<line x1="${a[0]}" y1="${a[1]}" x2="${x}" y2="${y}" ${dash}/>`;
+      if (!(hover && hover.type && hover.type !== 'free' && !cur.locked)) {
+        h += `<circle cx="${x}" cy="${y}" r=".7" fill="#1D4F91" pointer-events="none"/>`;
+      }
+      if (Math.hypot(x - a[0], y - a[1]) > 0.8) h += tag(a[0], a[1]);
+    } else if ((drawingTool === 'rectangle' || drawingTool === 'centerRect' || drawingTool === 'circle' || drawingTool === 'polygon') && drawing.pending && drawing.pts && drawing.pts.length) {
+      const p0 = drawing.pts[0];
+      if (drawingTool === 'circle') {
+        if (circleMode === 'diameter') {
+          const cx = (p0[0] + x) / 2, cy = (p0[1] + y) / 2, r = Math.hypot(x - p0[0], y - p0[1]) / 2;
+          h += `<circle cx="${cx}" cy="${cy}" r="${Math.max(r, 0)}" ${dash}/>`;
+        } else {
+          h += `<circle cx="${p0[0]}" cy="${p0[1]}" r="${Math.max(Math.hypot(x - p0[0], y - p0[1]), 0)}" ${dash}/>`;
+        }
+        h += `<line x1="${p0[0]}" y1="${p0[1]}" x2="${x}" y2="${y}" ${dash}/>`;
+        h += tag(p0[0], p0[1]);
+      } else {
+        const loop = buildTwoPointLoop(p0, x, y);
+        if (loop && loop.length) h += `<polygon points="${loop.map(p => p.join(',')).join(' ')}" ${dash}/>`;
+        h += tag(p0[0], p0[1]);
+      }
+    } else if (drawingTool === 'arc' && drawing.arc && drawing.arc.length) {
+      if (drawing.arc.length === 1) {
+        const a = drawing.arc[0];
+        h += `<line x1="${a[0]}" y1="${a[1]}" x2="${x}" y2="${y}" ${dash}/>`;
+      } else {
+        const pts = arcLoopFrom3([drawing.arc[0], drawing.arc[1], [x, y]]);
+        if (pts && pts.length) h += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" ${dash}/>`;
+        else h += `<polyline points="${drawing.arc[0].join(',')} ${drawing.arc[1].join(',')} ${x},${y}" ${dash}/>`;
+      }
+    } else if (drawingTool === 'arc' && drawing.pts && drawing.pts.length) {
+      const a = drawing.pts[drawing.pts.length - 1];
+      h += `<line x1="${a[0]}" y1="${a[1]}" x2="${x}" y2="${y}" ${dash}/>`;
+    }
+    return h;
+  }
+  function placeSketchPoint(k, x, y, svg) {
+    const nowTool = drawingTool;
+    if (nowTool === 'line') {
+      if (drawing.key !== k) drawing = { key: k, pts: [] };
+      const pts = drawing.pts;
+      if (pts.length && Math.hypot(x - pts[pts.length - 1][0], y - pts[pts.length - 1][1]) < 1.6) {
+        drawing = { key: null, pts: [] };
+        clearSketchLen();
+        redrawSketch(svg, k);
+        updateSketchCmd();
+        toast('直线已结束');
+        return false;
+      }
+      if (pts.length >= 3 && Math.hypot(x - pts[0][0], y - pts[0][1]) < 4.5) {
+        pushSketchHistory();
+        commitLoop(k, pts);
+        clearSketchLen();
+        return false;
+      }
+      if (pts.length === 0 || drawing.chained) pushSketchHistory();
+      drawing.chained = false;
+      pts.push([x, y]);
+      clearSketchLen();
+      if (pts.length < 2) { redrawSketch(svg, k); updateSketchCmd(); return true; }
+      const a = pts[pts.length - 2], b = pts[pts.length - 1];
+      commitOpenSegment(k, a, b);
+      drawing = { key: k, pts: [b.slice()], chained: true };
+      redrawSketch(svg, k);
+      updateSketchCmd();
+      return false;
+    }
+    if (nowTool === 'arc') {
+      if (drawing.key !== k) drawing = { key: k, pts: [], arc: [] };
+      drawing.arc = drawing.arc || [];
+      drawing.arc.push([x, y]);
+      clearSketchLen();
+      if (drawing.arc.length < 3) { redrawSketch(svg, k); updateSketchCmd(); return true; }
+      const three = drawing.arc.slice();
+      drawing.arc = [];
+      const arcPts = arcLoopFrom3(three);
+      if (!arcPts) { toast('三点共线，无法成弧；改用折线'); clickTone('error'); redrawSketch(svg, k); updateSketchCmd(); return false; }
+      drawing.pts = drawing.pts && drawing.pts.length ? drawing.pts.concat(arcPts.slice(1)) : arcPts.slice();
+      redrawSketch(svg, k);
+      updateSketchCmd();
+      return false;
+    }
+    if (nowTool !== 'polyline') {
+      if (nowTool === 'rectangle' || nowTool === 'centerRect' || nowTool === 'circle' || nowTool === 'polygon') {
+        if (!drawing.pending || drawing.key !== k) {
+          drawing = { key: k, pts: [[x, y]], pending: true };
+          clearSketchLen();
+          redrawSketch(svg, k);
+          updateSketchCmd();
+          return true;
+        }
+        const p0 = drawing.pts[0];
+        if (twoPointTooSmall(p0, x, y)) {
+          toast(nowTool === 'circle' ? '圆太小' : '图形太小');
+          return false;
+        }
+        const loop = buildTwoPointLoop(p0, x, y);
+        pushSketchHistory();
+        clearSketchLen();
+        drawing = { key: null, pts: [] };
+        commitLoop(k, loop);
+        return false;
+      }
+    }
+    if (drawing.key !== k) drawing = { key: k, pts: [] };
+    const pts = drawing.pts;
+    if (pts.length >= 3 && Math.hypot(x - pts[0][0], y - pts[0][1]) < 4.5) {
+      pushSketchHistory();
+      clearSketchLen();
+      commitLoop(k, pts);
+      return false;
+    }
+    pts.push([x, y]);
+    clearSketchLen();
+    redrawSketch(svg, k);
+    updateSketchCmd();
+    return true;
+  }
+  function onSketchBoxClick(box, e) {
+    const k = box.dataset.dbox;
+    const svg = box.querySelector('svg');
+    document.querySelectorAll('[data-dbox]').forEach(n => n.classList.toggle('is-active', n === box));
+    if (!window.matchMedia(SKETCH_NARROW_MQ).matches) sketchViewFocus = k;
+    if (e.target.classList && e.target.classList.contains('clr')) return;
+    const hit = readSketchPointer(box, e.clientX, e.clientY, k);
+    if (!hit) return;
+    sketchHover = { key: k, x: hit.x, y: hit.y, type: hit.type, clientX: e.clientX, clientY: e.clientY };
+    sketchAim = sketchHover;
+    const now = performance.now();
+    const dbl = (now - sketchClickStamp.t) < 340 && Math.hypot(hit.x - sketchClickStamp.x, hit.y - sketchClickStamp.y) < 3;
+    if (dbl) {
+      const added = sketchClickStamp.added;
+      sketchClickStamp = { t: 0, x: 0, y: 0, added: false };
+      if (drawingTool === 'polyline' && drawing.key === k) {
+        if (added && drawing.pts && drawing.pts.length) drawing.pts.pop();
+        if (drawing.pts && drawing.pts.length >= 2) finishOpenChain(k);
+        else {
+          drawing = { key: null, pts: [] };
+          clearSketchLen();
+          redrawSketch(svg, k);
+          updateSketchCmd();
+        }
+        return;
+      }
+      if (drawingTool === 'line') {
+        if (drawing.key === k && added && drawing.pts && drawing.pts.length === 1 && !drawing.chained) {
+          drawing = { key: null, pts: [] };
+          clearSketchLen();
+          redrawSketch(svg, k);
+          updateSketchCmd();
+        }
+        return;
+      }
+      if ((drawingTool === 'rectangle' || drawingTool === 'centerRect' || drawingTool === 'circle' || drawingTool === 'polygon') && drawing.pending && drawing.key === k) {
+        cancelSketchDraw();
+        return;
+      }
+      if (drawingTool === 'arc' && drawing.key === k && added && drawing.arc && drawing.arc.length) {
+        drawing.arc.pop();
+        redrawSketch(svg, k);
+        updateSketchCmd();
+        return;
+      }
+      return;
+    }
+    const vertexEl = e.target.closest ? e.target.closest('[data-vertex-id]') : null;
+    const edgeEl = e.target.closest ? e.target.closest('[data-edge-id]') : null;
+    if (!sketchDrawActive() && vertexEl) {
+      sketchClickStamp = { t: now, x: hit.x, y: hit.y, added: false };
+      activeSketchVertexId = vertexEl.dataset.vertexId;
+      activeSketchLoopId = vertexEl.dataset.loopId;
+      activeSketchEdgeRef = null;
+      updateSolverStatus();
+      redrawSketch(svg, k);
+      return;
+    }
+    if (!sketchDrawActive() && edgeEl) {
+      sketchClickStamp = { t: now, x: hit.x, y: hit.y, added: false };
+      activeSketchEdgeRef = { view: k, loopId: edgeEl.dataset.loopId, id: edgeEl.dataset.edgeId, a: edgeEl.dataset.a, b: edgeEl.dataset.b, kind: 'edge' };
+      activeSketchLoopId = edgeEl.dataset.loopId;
+      activeSketchVertexId = null;
+      updateSolverStatus();
+      redrawSketch(svg, k);
+      return;
+    }
+    let x = hit.x, y = hit.y;
+    if (drawing.key === k && sketchLen && sketchLen.value > 0 && currentAnchor()) {
+      const p = constrainPoint(currentAnchor(), { x, y }, sketchLen);
+      if (p) { x = p.x; y = p.y; }
+    }
+    const added = placeSketchPoint(k, x, y, svg);
+    sketchClickStamp = { t: now, x: hit.x, y: hit.y, added: !!added };
+  }
+
 
   /* ---------- 点在多边形内（射线法） ---------- */
   function pointInPoly(p, poly) {
@@ -3771,109 +4407,20 @@
   }
 
   function initSketch() {
+    bindSketchKeys();
+    document.querySelectorAll('[data-sketch-view]').forEach(b => {
+      b.onclick = () => focusSketchView(b.dataset.sketchView);
+    });
+    const previewToggle = document.getElementById('sketchPreviewToggle');
+    if (previewToggle) previewToggle.onclick = () => setSketchPreview(!sketchPreviewOpen);
+    syncCircleModeUi();
+    applySketchFrame();
     document.querySelectorAll('[data-dbox]').forEach(box => {
       const k = box.dataset.dbox;
       const svg = box.querySelector('svg');
       redrawSketch(svg, k);
 
-      box.onclick = e => {
-        document.querySelectorAll('[data-dbox]').forEach(n => n.classList.toggle('is-active', n === box));
-        if (e.target.classList.contains('clr')) return;
-        const pt = sketchSvgPoint(box, e.clientX, e.clientY);
-        if (!pt) return;
-        let x = pt[0], y = pt[1];
-        if (x < -2 || y < -2 || x > 102 || y > 102) return;
-        if (snapEnabled()) {
-          const snap = SketchOps.snapPoint(x, y, {
-            vertices: Object.values(parametric.views).flat().flatMap(l => l.vertices.map(v => [v.x, v.y])),
-            last: drawing.pts && drawing.pts.length ? drawing.pts[drawing.pts.length - 1] : null,
-            tolerance: 3.2, grid: 5
-          });
-          x = snap.x; y = snap.y;
-        }
-        const vertexEl=e.target.closest('[data-vertex-id]');
-        if(vertexEl){activeSketchVertexId=vertexEl.dataset.vertexId;activeSketchLoopId=vertexEl.dataset.loopId;activeSketchEdgeRef=null;updateSolverStatus();return;}
-        const edgeEl=e.target.closest('[data-edge-id]');
-        if(edgeEl){activeSketchEdgeRef={view:k,loopId:edgeEl.dataset.loopId,id:edgeEl.dataset.edgeId,a:edgeEl.dataset.a,b:edgeEl.dataset.b,kind:'edge'};activeSketchLoopId=edgeEl.dataset.loopId;activeSketchVertexId=null;updateSolverStatus();return;}
-        if (drawingTool === 'line') {
-          if (drawing.key !== k) drawing = { key: k, pts: [] };
-          const pts = drawing.pts;
-          if (pts.length >= 3 && Math.hypot(x - pts[0][0], y - pts[0][1]) < 4.5) {
-            pushSketchHistory();
-            commitLoop(k, pts);
-            return;
-          }
-          if (pts.length === 0 || drawing.chained) pushSketchHistory();
-          drawing.chained = false;
-          pts.push([x, y]);
-          if (pts.length < 2) { redrawSketch(svg, k); return; }
-          const a = pts[pts.length - 2], b = pts[pts.length - 1];
-          commitOpenSegment(k, a, b);
-          drawing = { key: k, pts: [b.slice()], chained: true };
-          redrawSketch(svg, k);
-          return;
-        }
-
-        if (drawingTool === 'arc') {
-          if (drawing.key !== k) drawing = { key: k, pts: [], arc: [] };
-          drawing.arc = drawing.arc || [];
-          drawing.arc.push([x, y]);
-          if (drawing.arc.length < 3) { redrawSketch(svg, k); return; }
-          const three = drawing.arc.slice();
-          drawing.arc = [];
-          const info = SketchOps.arcFrom3Points(three[0], three[1], three[2]);
-          if (!info) { toast('三点共线，无法成弧；改用折线'); clickTone('error'); redrawSketch(svg, k); return; }
-          const [cx, cy] = info.center;
-          const ang = p2 => Math.atan2(p2[1] - cy, p2[0] - cx);
-          let aStart = ang(three[0]);
-          let sweep = ang(three[2]) - aStart;
-          while (sweep > Math.PI) sweep -= Math.PI * 2;
-          while (sweep < -Math.PI) sweep += Math.PI * 2;
-          // 保证弧线真正经过中间点：中间点必须落在扫掠区间内
-          const midOff = (() => { let t = ang(three[1]) - aStart; while (t > Math.PI) t -= Math.PI * 2; while (t < -Math.PI) t += Math.PI * 2; return t; })();
-          if (Math.sign(midOff) !== Math.sign(sweep) || Math.abs(midOff) > Math.abs(sweep)) {
-            sweep = sweep > 0 ? sweep - Math.PI * 2 : sweep + Math.PI * 2;
-          }
-          const arcPts = SketchOps.arcPoints(cx, cy, info.r, aStart, aStart + sweep, 16);
-          drawing.pts = drawing.pts && drawing.pts.length
-            ? drawing.pts.concat(arcPts.slice(1))
-            : arcPts.slice();
-          redrawSketch(svg, k);
-          return;
-        }
-        if(drawingTool!=='polyline'){
-          if(drawingTool==='rectangle'||drawingTool==='centerRect'||drawingTool==='circle'||drawingTool==='polygon'){
-            if(!drawing.pending){drawing={key:k,pts:[[x,y]],pending:true};redrawSketch(svg,k);return;}
-            const p0=drawing.pts[0];let loop=[];
-            if(drawingTool==='rectangle'){loop=[[p0[0],p0[1]],[x,p0[1]],[x,y],[p0[0],y]];}
-            else if(drawingTool==='centerRect'){loop=[[p0[0],p0[1]],[x*2-p0[0],p0[1]],[x*2-p0[0],y*2-p0[1]],[p0[0],y*2-p0[1]]];}
-            else if(drawingTool==='circle'){loop=circlePts((p0[0]+x)/2,(p0[1]+y)/2,Math.hypot(x-p0[0],y-p0[1])/2,48);}
-            else {const n=6,cx=(p0[0]+x)/2,cy=(p0[1]+y)/2,rad=Math.hypot(x-p0[0],y-p0[1])/2;loop=circlePts(cx,cy,rad,n);}
-            pushSketchHistory();
-            drawing={key:null,pts:[]};commitLoop(k,loop);return;
-          }
-        }
-        if (drawing.key !== k) drawing = { key: k, pts: [] };
-        const pts = drawing.pts;
-
-        // 点回起点 → 闭合当前轮廓
-        if (pts.length >= 3 && Math.hypot(x - pts[0][0], y - pts[0][1]) < 4.5) {
-          pushSketchHistory();
-          commitLoop(k, pts);
-          return;
-        }
-        // 点回上一点附近 → 视为双击闭合
-        if (pts.length >= 3) {
-          const last = pts[pts.length - 1];
-          if (Math.hypot(x - last[0], y - last[1]) < 1.2) {
-            pushSketchHistory();
-            commitLoop(k, pts);
-            return;
-          }
-        }
-        pts.push([x, y]);
-        redrawSketch(svg, k);
-      };
+      box.onclick = e => onSketchBoxClick(box, e);
 
       box.addEventListener('contextmenu', e => {
         e.preventDefault();
@@ -3904,10 +4451,29 @@
         dragVertex={loop,vertex:v,view:k,legacyIndex:loop.legacyIndex};dragSnapshot=loop.vertices.map(p=>({id:p.id,x:p.x,y:p.y}));box.setPointerCapture(e.pointerId);e.preventDefault();
       };
       box.onpointermove = e => {
-        if(!dragVertex||dragVertex.view!==k)return;
-        const pt=sketchSvgPoint(box,e.clientX,e.clientY);if(!pt)return;
-        dragVertex.vertex.x=Math.max(0,Math.min(100,pt[0]));dragVertex.vertex.y=Math.max(0,Math.min(100,pt[1]));
-        sketch[k][dragVertex.legacyIndex]=dragVertex.loop.vertices.map(p=>[p.x,p.y]);redrawSketch(svg,k);
+        if (dragVertex && dragVertex.view === k) {
+          const pt = sketchSvgPoint(box, e.clientX, e.clientY);
+          if (!pt) return;
+          dragVertex.vertex.x = Math.max(0, Math.min(100, pt[0]));
+          dragVertex.vertex.y = Math.max(0, Math.min(100, pt[1]));
+          sketch[k][dragVertex.legacyIndex] = dragVertex.loop.vertices.map(p => [p.x, p.y]);
+          redrawSketch(svg, k);
+          return;
+        }
+        const hit = readSketchPointer(box, e.clientX, e.clientY, k);
+        if (!hit) return;
+        sketchHover = { key: k, x: hit.x, y: hit.y, type: hit.type, clientX: e.clientX, clientY: e.clientY };
+        sketchAim = sketchHover;
+        scheduleSketchPreview(k);
+      };
+      box.onpointerleave = () => {
+        if (dragVertex && dragVertex.view === k) return;
+        if (sketchHover && sketchHover.key === k) {
+          sketchAim = sketchHover;
+          sketchHover = null;
+          redrawSketch(svg, k);
+          updateSketchCmd();
+        }
       };
       box.onpointerup = e => {
         if(!dragVertex||dragVertex.view!==k)return;
@@ -3919,8 +4485,7 @@
       };
       box.ondblclick = e => {
         e.preventDefault();
-        pushSketchHistory();
-        if (drawing.key === k && drawing.pts.length >= 3) commitLoop(k, drawing.pts);
+        e.stopPropagation();
       };
     });
 
@@ -3930,7 +4495,7 @@
         const k = el.dataset.clr;
         sketch[k] = [];
         parametric.views[k]=[]; parametric.constraints=parametric.constraints.filter(c=>!c.refs.some(r=>r.view===k)); parametric.dimensions=parametric.dimensions.filter(d=>!d.refs.some(r=>r.view===k));
-        if (drawing.key === k) drawing = { key: null, pts: [] };
+        if (drawing.key === k) { drawing = { key: null, pts: [] }; clearSketchLen(); }
         redrawSketch(document.querySelector(`[data-dbox="${k}"] svg`), k);
         updateSketchHint();
       };
@@ -3986,13 +4551,13 @@
     const err=Math.sqrt(rr.reduce((a,b)=>a+(b-r)**2,0)/rr.length);
     return r>0&&err/r<0.025?{type:'circle',center:{x:cx,y:cy},radius:r}:null;
   }
-  function commitOpenSegment(k, a, b) {
+  function commitOpenSegment(k, a, b, opts) {
     const seg = [
       [+Number(a[0]).toFixed(2), +Number(a[1]).toFixed(2)],
       [+Number(b[0]).toFixed(2), +Number(b[1]).toFixed(2)]
     ];
     if (Math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]) < 0.6) {
-      toast('线段过短');
+      if (!opts || !opts.silent) toast('线段过短');
       return;
     }
     sketch[k].push(seg);
@@ -4000,7 +4565,7 @@
     if (stableLoop) stableLoop.closed = false;
     redrawSketch(document.querySelector('[data-dbox="' + k + '"] svg'), k);
     updateSketchHint(); updateSolverStatus();
-    toast(VIEW_LABEL[k] + ' · 已加入直线');
+    if (!opts || !opts.silent) toast(VIEW_LABEL[k] + ' · 已加入直线');
   }
 
   function commitLoop(k, pts) {
@@ -4352,6 +4917,8 @@
     el.textContent = parts.length
       ? parts.join(' · ') + ` · DOF ${Math.max(0,Object.values(parametric.views).flat().reduce((n,l)=>n+l.vertices.length*2,0)-parametric.constraints.length)} · 增量 ${incrementalMetrics.lastDirtyMs.toFixed(2)}ms / 全量估算 ${(incrementalMetrics.totalLoops*0.08).toFixed(2)}ms`
       : '在左侧三个框里点击绘制封闭轮廓；Shift+拖动顶点局部编辑。闭合轮廓自动保留稳定 ID。';
+    syncSketchViewDots();
+    updateSketchCmd();
   }
 
   /* 草图 SVG 用 meet 保持圆是圆。鼠标要按同样的留白换算，不能再按外框宽高各拉一次。 */
@@ -4403,16 +4970,20 @@
       parametric.dimensions.filter(d=>d.refs.some(r=>r.view===k)).forEach(d=>{const text=`${d.status==='reference'?'(':''}${Number(d.actual??d.value).toFixed(2)}${d.status==='reference'?')':''}`;const color=d.outOfTolerance?'#c02020':d.status==='reference'?'#7d8f82':'#26332c';h+=`<text x="50" y="96" text-anchor="middle" font-size="4" fill="${color}" data-dimension-id="${d.id}">${text}</text>`;});
     }
 
-    // 正在画的
-    if (drawing.key === k && drawing.pts.length) {
+    // 正在画的（已落点）。下一段预览另画成蓝图蓝虚线。
+    if (drawing.key === k && drawing.pts && drawing.pts.length) {
       const d = drawing.pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
-      h += `<path d="${d}" fill="none" stroke="#B4472A" stroke-width=".6" stroke-dasharray="1.4 .9"/>`;
-      drawing.pts.forEach(p => { h += `<circle cx="${p[0]}" cy="${p[1]}" r=".8" fill="#B4472A"/>`; });
+      h += `<path d="${d}" fill="none" stroke="#B4472A" stroke-width=".6" stroke-dasharray="1.4 .9" pointer-events="none"/>`;
+      drawing.pts.forEach(p => { h += `<circle cx="${p[0]}" cy="${p[1]}" r=".8" fill="#B4472A" pointer-events="none"/>`; });
       if (drawing.pts.length >= 3) {
         h += `<circle cx="${drawing.pts[0][0]}" cy="${drawing.pts[0][1]}" r="2.2"
-          fill="none" stroke="#B4472A" stroke-width=".55" stroke-dasharray="1 .8"/>`;
+          fill="none" stroke="#B4472A" stroke-width=".55" stroke-dasharray="1 .8" pointer-events="none"/>`;
       }
     }
+    if (drawing.key === k && drawing.arc && drawing.arc.length) {
+      drawing.arc.forEach(p => { h += `<circle cx="${p[0]}" cy="${p[1]}" r=".8" fill="#B4472A" pointer-events="none"/>`; });
+    }
+    h += sketchPreviewSvg(k);
     svg.innerHTML = h;
   }
 
@@ -4422,7 +4993,7 @@
     if (!host) return;
     const live = objects.filter(o => o.visible);
     if (!live.length) {
-      host.innerHTML = '<div class="empty" style="position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:var(--sp-6);line-height:1.7">画完三视图后点「由三视图建形」<br>即可在立体中看到结果</div>';
+      host.innerHTML = '<div class="empty" style="position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:var(--sp-6);line-height:1.7">画完三个视图后点<br>「由三视图建形」<br>即可在这里看到立体</div>';
       return;
     }
     host.innerHTML = '<canvas></canvas>';
@@ -4830,7 +5401,27 @@
   document.getElementById('deleteSketchElementBtn').onclick = () => { pushSketchHistory(); deleteSketchSelection(); };
   const sketchUndoBtn = document.getElementById('sketchUndoBtn');
   if (sketchUndoBtn) { sketchUndoBtn.disabled = sketchHistory.length === 0; sketchUndoBtn.onclick = undoSketchStep; }
-  document.getElementById('sketchTool').onchange=e=>{drawingTool=e.target.value;drawing={key:null,pts:[],arc:[]};toast(`草图工具：${e.target.selectedOptions[0].text}`);};
+  document.getElementById('sketchTool').onchange=e=>{
+    drawingTool=e.target.value;
+    drawing={key:null,pts:[],arc:[]};
+    clearSketchLen();
+    syncCircleModeUi();
+    ['front','left','top'].forEach(k=>{
+      const svg=document.querySelector('[data-dbox="'+k+'"] svg');
+      if(svg) redrawSketch(svg,k);
+    });
+    updateSketchCmd();
+    toast(`草图工具：${e.target.selectedOptions[0].text}`);
+  };
+  const circleModeSel=document.getElementById('circleMode');
+  if(circleModeSel) circleModeSel.onchange=e=>{
+    circleMode=e.target.value==='diameter'?'diameter':'center';
+    updateSketchCmd();
+    if(drawing.key){
+      const svg=document.querySelector('[data-dbox="'+drawing.key+'"] svg');
+      if(svg) redrawSketch(svg, drawing.key);
+    }
+  };
 
   document.getElementById('coneBtn').onclick = () => {
     // 带孔板：主视图给出板的长×高和孔径，左视图给出宽和同位置的孔
@@ -6078,7 +6669,14 @@
       setTimeout(syncChipsToolsOverflow, 220);
     };
   }
-  window.addEventListener('resize', () => { resize(); syncChipsToolsOverflow(); placeSolverEcho(); placeOpenBarMoreMenus(); if (mode === 'views') renderViews(); });
+  window.addEventListener('resize', () => {
+    resize(); syncChipsToolsOverflow(); placeSolverEcho(); placeOpenBarMoreMenus();
+    if (mode === 'views') renderViews();
+    if (mode === 'from') {
+      applySketchFrame();
+      if (sketchPreviewOpen && window.matchMedia(SKETCH_NARROW_MQ).matches) renderPreview3D();
+    }
+  });
   requestAnimationFrame(syncChipsToolsOverflow);
 
   (function loop() {
@@ -6762,9 +7360,10 @@
     ['Alt+点击', '切换选中'],
     ['Alt+← / →', '选择历史后退 / 前进'],
     ['拖框', '框选（Shift 反选为全包含）'],
-    ['Ctrl+Z / Ctrl+Y', '撤销 / 重做'],
+    ['Ctrl+Z / Ctrl+Y', '撤销 / 重做（由视图建形页只动草图）'],
+    ['Enter', '草图：确认长度或半径，或结束折线'],
     ['F1 或 ?', '打开本快捷键面板'],
-    ['Esc', '取消当前操作']
+    ['Esc', '取消当前操作（草图只取消正在画的这一笔）']
   ];
 
   function toggleShortcuts(force) {

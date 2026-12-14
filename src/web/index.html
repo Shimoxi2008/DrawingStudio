@@ -444,6 +444,59 @@
   .dbox .clr{position:absolute;top:var(--sp-1);right:var(--sp-2);font-size:var(--fs-aux);color:var(--ink-3);cursor:pointer;padding:var(--sp-1) var(--sp-2);border-radius:var(--r-ctrl);background:var(--control)}
   .dbox .clr:hover{color:var(--warn)}
   .prevWrap{flex:1;position:relative;background:#FAF8F3;border:1px solid var(--line);border-radius:var(--r-box);overflow:hidden;min-width:0}
+  .prevWrap .empty{max-width:16em;margin:0 auto}
+  /* 命令状态：一行，不换行，不盖住草图 */
+  .sketch-cmd{
+    display:none;flex:0 0 auto;height:22px;margin:0 var(--sp-4);
+    font-size:var(--fs-aux);line-height:22px;color:var(--ink-2);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .app.from-mode .sketch-cmd{display:block}
+  #circleMode{display:none;max-width:108px}
+  #circleMode.is-on{display:inline-block}
+  .sketch-len{
+    position:fixed;z-index:40;display:none;align-items:center;gap:6px;
+    padding:2px 8px;background:var(--panel);border:1px solid var(--sel-line);
+    border-radius:var(--r-ctrl);box-shadow:var(--sh-2);
+  }
+  .sketch-len.is-on{display:flex}
+  .sketch-len span{font-size:var(--fs-aux);color:var(--ink-3);white-space:nowrap}
+  .sketch-len input{
+    width:84px;height:24px;border:0;padding:0;background:transparent;
+    font-family:var(--mono);font-variant-numeric:tabular-nums;
+  }
+  .sketch-len input:focus{outline:none}
+  .sketch-narrow-bar{display:none}
+  .ink-dot{
+    display:inline-block;width:6px;height:6px;margin-left:4px;border-radius:50%;
+    background:var(--accent);vertical-align:1px;flex:0 0 auto;
+  }
+  .ink-dot[hidden]{display:none!important}
+  /* 窄窗：一次一个草图，预览可展开。宽屏不挂 is-narrow，三列叠放保持原样。 */
+  .fromWrap.is-narrow{flex-direction:column;margin-left:var(--sp-2);margin-right:var(--sp-2)}
+  .fromWrap.is-narrow .sketch-narrow-bar{
+    display:flex;align-items:center;gap:var(--sp-2);flex:0 0 auto;min-width:0;
+  }
+  .fromWrap.is-narrow .sketch-view-switch{
+    display:flex;flex:1 1 auto;min-width:0;gap:2px;padding:2px;
+    background:var(--raised);border-radius:var(--r-ctrl);
+  }
+  .fromWrap.is-narrow .sketch-view-switch button{
+    flex:1 1 0;min-width:0;height:28px;border:0;background:transparent;color:var(--ink-2);
+    font:inherit;font-size:var(--fs-aux);border-radius:6px;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;padding:0 4px;
+    white-space:nowrap;
+  }
+  .fromWrap.is-narrow .sketch-view-switch button.on{
+    background:var(--control);color:var(--ink);font-weight:500;box-shadow:var(--sh-1);
+  }
+  .fromWrap.is-narrow #sketchPreviewToggle{flex:0 0 auto}
+  .fromWrap.is-narrow .drawcol{flex:1 1 auto;width:auto;min-width:0;min-height:0}
+  .fromWrap.is-narrow .drawcol .dbox{display:none}
+  .fromWrap.is-narrow .drawcol .dbox.is-shown{display:block;flex:1 1 auto;min-height:0}
+  .fromWrap.is-narrow:not(.is-preview-open) .prevWrap{display:none}
+  .fromWrap.is-narrow.is-preview-open .drawcol{display:none}
+  .fromWrap.is-narrow.is-preview-open .prevWrap{display:block;flex:1 1 auto;min-height:0;min-width:0}
 
   #panelGrip{flex:0 0 4px;cursor:col-resize;background:transparent;transition:background-color var(--t-micro) var(--ease)}
   #panelGrip:hover,#panelGrip.drag{background:var(--line-2)}
@@ -689,6 +742,25 @@
   .from-more.is-narrow.is-drill .from-pane-title{display:none}
   .from-more.is-narrow .from-param-nav button::after{content:'›';margin-left:auto;color:var(--ink-3)}
   @media (min-width:1280px){#barViews select{max-width:168px}}
+  @media (max-width:760px){
+    .logo span{display:none}
+    .logo b{font-size:14px}
+    .topbar{gap:var(--sp-2);padding:0 var(--sp-2);min-width:0}
+    .tabs{flex:0 1 auto;min-width:0}
+    .tabs button{padding:0 8px;font-size:var(--fs-ctrl)}
+    .sketch-cmd{margin:0 var(--sp-2);height:20px;line-height:20px}
+    #barFrom{padding:0 var(--sp-2)}
+    #barFrom .tb-tail{margin-left:4px}
+    #barFrom select{max-width:84px}
+    #circleMode.is-on{max-width:64px}
+    #barFrom .bar-scroll{scrollbar-width:thin}
+    #barFrom .bar-scroll::-webkit-scrollbar{height:4px}
+    #barFrom #sketchUndoBtn,#barFrom #deleteSketchElementBtn,#barFrom #addSketchDimensionBtn{
+      width:28px;padding:0;font-size:0;line-height:0;
+      display:inline-flex;align-items:center;justify-content:center;
+    }
+    #barFrom #sketchUndoBtn svg,#barFrom #deleteSketchElementBtn svg,#barFrom #addSketchDimensionBtn svg{margin-right:0;width:16px;height:16px}
+  }
 
   @media (prefers-reduced-motion: reduce){
     .btn,.chip,.seg button,.shape,.obj,.tabs button,select,input{transition:none}
@@ -1189,6 +1261,7 @@
       <div class="bar-scroll">
         <div class="tb-group">
           <select id="sketchTool" title="草图工具"><option value="polyline">折线</option><option value="line">直线</option><option value="arc">圆弧</option><option value="rectangle">矩形</option><option value="centerRect">中心矩形</option><option value="circle">圆</option><option value="polygon">正多边形</option></select>
+          <select id="circleMode" title="圆的画法：圆心再半径，或直径两端点" aria-label="圆的画法"><option value="center">圆心</option><option value="diameter">直径</option></select>
         </div>
         <span class="tb-sep" aria-hidden="true"></span>
         <div class="tb-group">
@@ -1197,12 +1270,12 @@
         </div>
         <span class="tb-sep" aria-hidden="true"></span>
         <div class="tb-group">
-          <button class="btn" id="deleteSketchElementBtn">删除选中</button>
-          <button class="btn" id="sketchUndoBtn" title="撤回上一步草图操作">撤回</button>
+          <button class="btn" id="deleteSketchElementBtn" title="删除选中">删除选中</button>
         </div>
         <span class="hint" id="solverStatus">自由度 — · 约束 —</span>
       </div>
       <div class="tb-tail">
+      <button class="btn" id="sketchUndoBtn" title="撤回上一步草图操作">撤回</button>
       <details class="bar-more from-more" id="barFromMore">
         <summary>更多</summary>
         <div class="bar-more-menu from-param" id="fromParam">
@@ -1303,6 +1376,11 @@
     <!-- 草图编辑运算：已并入「更多」，保留空壳供旧脚本探测 -->
     <div class="actions" id="barSketchOps" style="display:none" hidden></div>
 
+    <div id="sketchCmd" class="sketch-cmd">折线 · 点选起点</div>
+    <div id="sketchLenFloat" class="sketch-len" hidden>
+      <span id="sketchLenLabel">长度</span>
+      <input id="sketchLenInput" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="长度或半径">
+    </div>
     <div class="hint" id="sketchHint">在左侧三个框里点击绘制封闭轮廓；Shift+拖动顶点可局部编辑。外轮廓内的闭合轮廓识别为孔。</div>
 
     <div class="chips" id="chipsModel">
