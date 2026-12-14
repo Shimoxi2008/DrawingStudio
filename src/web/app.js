@@ -811,8 +811,7 @@
       objects.length ? `就绪 · ${objects.length} 物体` : '空模型 · 从形体库添加';
     if (mode === 'views') renderViews();
     if (mode === 'from') renderPreview3D();
-    const es = document.getElementById('emptyState');
-    if (es) es.style.display = (objects.length === 0 && mode === 'model') ? 'grid' : 'none';
+    syncDrawingPreviewVisibility();
     syncEmptySidebar();
     if (mode === 'views' && sheetPreviewOn) renderSheetPreview();
   }
@@ -6990,6 +6989,10 @@
      ============================================================ */
   const drawingForm = { template: 'bracket', values: {}, groupsOpen: {}, sourceObjId: null, sources: {}, genericChain: null };
   let drawingLivePreview = null; // 半透明三维预览，不进 objects 列表
+  let dpStep = 1;
+  let dpCamHome = null;
+  let dpFramedKey = '';
+  let dpSketchHot = '';
   const MAT_DRAW_PREVIEW = new THREE.MeshStandardMaterial({
     color: 0x1d4f91, roughness: 0.55, metalness: 0.02, transparent: true, opacity: 0.34, depthWrite: false
   });
@@ -7142,6 +7145,190 @@
     return Object.assign({}, drawingForm.values, { sources: drawingForm.sources });
   }
 
+  /* 尺寸 → 示意图部位。只解释已有字段，不新增参数。 */
+  const DP_HOT = {
+    bracket: {
+      baseDia: ['base'], baseThk: ['base'],
+      earRadius: ['earL'], earRadiusRight: ['earR'],
+      holeSpacing: ['spacing', 'holes'],
+      postDia: ['post'], postHeight: ['post'],
+      bossDia: ['boss'], bossHeight: ['boss'],
+      boreDia: ['bore'],
+      sideHoleDia: ['side'], sideHoleAxis: ['side'],
+      baseHoleDia: ['holes'],
+      lugDia: ['lug'], lugHeight: ['lug'], lugOffset: ['lug'],
+      keywayWidth: ['keyway'], keywayDepth: ['keyway'],
+      slotWidth: ['slot']
+    },
+    flange: {
+      baseDia: ['base'], baseThk: ['base'],
+      boreDia: ['bore'],
+      boltCount: ['bolts'], boltCircle: ['bolts'], boltDia: ['bolts']
+    },
+    shaft: {
+      postDia: ['seg1'], postHeight: ['seg1'],
+      bossDia: ['seg2'], bossHeight: ['seg2'],
+      keywayWidth: ['keyway'], keywayDepth: ['keyway']
+    },
+    rectFlange: {
+      plateLen: ['plate'], plateWid: ['plate'], plateThk: ['plate'],
+      cornerR: ['corner'],
+      cornerHoleDia: ['choles'], cornerSpanX: ['choles'], cornerSpanY: ['choles'],
+      bossOD: ['boss'], bossH: ['boss'], chamfer: ['chamfer'],
+      boreDia: ['bore'],
+      cboreDia: ['cbore'], cboreDepth: ['cbore'],
+      slotLen: ['slot'], slotW: ['slot'], slotD: ['slot']
+    }
+  };
+
+  function dpHotIds(template, key) {
+    if (!key) return [];
+    if (template === 'generic') return [key];
+    const map = DP_HOT[template] || {};
+    return map[key] || [];
+  }
+
+  function dpOn(v) { return Number(v) > 0; }
+
+  function dpRg(id, label, hot, off, body) {
+    const cls = 'rg' + (off ? ' off' : '') + (hot.indexOf(id) >= 0 ? ' hot' : '');
+    return '<g class="' + cls + '"><title>' + label + (off ? '（关）' : '') + '</title>' + body + '</g>';
+  }
+
+  function sketchBracket(hot) {
+    const v = drawingForm.values || {};
+    const left = dpOn(v.earRadius) ? Number(v.earRadius) : 0;
+    const right = dpOn(v.earRadiusRight) ? Number(v.earRadiusRight) : left;
+    const off = {
+      earL: !(left > 0),
+      earR: !(right > 0),
+      holes: !dpOn(v.baseHoleDia),
+      bore: !dpOn(v.boreDia),
+      side: !dpOn(v.sideHoleDia),
+      lug: !(dpOn(v.lugDia) && dpOn(v.lugHeight) && dpOn(v.lugOffset)),
+      keyway: !(dpOn(v.keywayWidth) && dpOn(v.keywayDepth)),
+      slot: !dpOn(v.slotWidth)
+    };
+    const R = (id, label, o, body) => dpRg(id, label, hot, !!o, body);
+    let s = '<text x="8" y="14">主视</text><text x="138" y="14">侧视</text>';
+    s += '<path class="guide" d="M64 28 V124 M196 28 V124"/>';
+    s += R('base', '底座', false, '<path d="M18 124 H110 V110 H18 Z"/>');
+    s += R('post', '立柱', false, '<path d="M40 110 H88 V76 H40 Z"/>');
+    s += R('boss', '顶套', false, '<path d="M32 76 H96 V44 H32 Z"/>');
+    s += R('bore', '中心通孔', off.bore, '<path d="M54 44 V124 M74 44 V124"/>');
+    s += R('side', '侧面通孔', off.side, '<circle cx="64" cy="93" r="6"/>');
+    s += R('lug', '支耳', off.lug, '<path d="M110 104 H124 V118 H110 Z"/>');
+    s += R('keyway', '键槽', off.keyway, '<path d="M80 44 H96 V52 H80 Z"/>');
+    s += R('slot', '开口槽', off.slot, '<path d="M96 54 H108 V70 H96 Z"/>');
+    s += R('earL', '左耳', off.earL, '<circle cx="158" cy="116" r="12"/>');
+    s += R('earR', '右耳', off.earR, '<circle cx="234" cy="116" r="12"/>');
+    s += R('base', '底座', false, '<path d="M168 124 H224 V110 H168 Z"/>');
+    s += R('post', '立柱', false, '<path d="M180 110 H212 V76 H180 Z"/>');
+    s += R('boss', '顶套', false, '<path d="M170 76 H222 V44 H170 Z"/>');
+    s += R('bore', '中心通孔', off.bore, '<path d="M188 44 V124 M204 44 V124"/>');
+    s += R('side', '侧面通孔', off.side, '<path d="M166 87 H226 V99 H166 Z"/>');
+    s += R('holes', '底座孔', off.holes, '<circle cx="158" cy="116" r="3.2"/><circle cx="234" cy="116" r="3.2"/>');
+    s += R('lug', '支耳', off.lug, '<circle cx="196" cy="116" r="6"/>');
+    s += R('spacing', '孔中心距', false, '<path d="M158 136 H234 M158 132 V140 M234 132 V140"/>');
+    return s;
+  }
+
+  function sketchFlange(hot) {
+    const v = drawingForm.values || {};
+    const boltsOff = !dpOn(v.boltCount);
+    const boreOff = !dpOn(v.boreDia);
+    const R = (id, label, o, body) => dpRg(id, label, hot, !!o, body);
+    let s = '<text x="8" y="14">主视</text><text x="138" y="14">侧视</text>';
+    s += R('base', '盘体', false, '<circle cx="64" cy="78" r="40"/>');
+    s += R('bore', '中心孔', boreOff, '<circle cx="64" cy="78" r="12"/>');
+    s += R('bolts', '螺栓孔', boltsOff, '<circle cx="64" cy="50" r="4"/><circle cx="92" cy="78" r="4"/><circle cx="64" cy="106" r="4"/><circle cx="36" cy="78" r="4"/>');
+    s += R('base', '盘体', false, '<path d="M150 86 H242 V70 H150 Z"/>');
+    s += R('bore', '中心孔', boreOff, '<path d="M184 70 V86 M208 70 V86"/>');
+    s += R('bolts', '螺栓孔', boltsOff, '<path d="M162 70 V86 M230 70 V86"/>');
+    return s;
+  }
+
+  function sketchShaft(hot) {
+    const v = drawingForm.values || {};
+    const keyOff = !(dpOn(v.keywayWidth) && dpOn(v.keywayDepth));
+    const R = (id, label, o, body) => dpRg(id, label, hot, !!o, body);
+    let s = '<text x="8" y="14">主视</text><text x="138" y="14">侧视</text>';
+    s += '<path class="guide" d="M64 30 V124"/>';
+    s += R('seg1', '轴段 1', false, '<path d="M28 124 H100 V78 H28 Z"/>');
+    s += R('seg2', '轴段 2', false, '<path d="M40 78 H88 V40 H40 Z"/>');
+    s += R('keyway', '键槽', keyOff, '<path d="M88 96 H100 V112 H88 Z"/>');
+    s += R('seg1', '轴段 1', false, '<path d="M160 124 H232 V78 H160 Z"/>');
+    s += R('seg2', '轴段 2', false, '<path d="M172 78 H220 V40 H172 Z"/>');
+    s += R('keyway', '键槽', keyOff, '<path d="M160 96 H172 V112 H160 Z"/>');
+    return s;
+  }
+
+  function sketchRect(hot) {
+    const v = drawingForm.values || {};
+    const R = (id, label, o, body) => dpRg(id, label, hot, !!o, body);
+    const holeOff = !dpOn(v.cornerHoleDia);
+    const boreOff = !dpOn(v.boreDia);
+    const cbOff = !(dpOn(v.cboreDia) && dpOn(v.cboreDepth));
+    const slotOff = !(dpOn(v.slotW) && dpOn(v.slotD));
+    const chamferOff = !dpOn(v.chamfer);
+    let s = '<text x="8" y="14">主视</text><text x="138" y="14">侧视</text>';
+    s += R('plate', '底板', false, '<rect x="16" y="40" width="100" height="80" rx="10"/>');
+    s += R('corner', '四角圆角', !dpOn(v.cornerR), '<path d="M16 52 Q16 40 28 40 M104 40 Q116 40 116 52 M116 108 Q116 120 104 120 M28 120 Q16 120 16 108"/>');
+    s += R('choles', '角孔', holeOff, '<circle cx="32" cy="56" r="4"/><circle cx="100" cy="56" r="4"/><circle cx="32" cy="104" r="4"/><circle cx="100" cy="104" r="4"/>');
+    s += R('boss', '凸台', false, '<circle cx="66" cy="80" r="18"/>');
+    s += R('cbore', '沉孔', cbOff, '<circle cx="66" cy="80" r="11"/>');
+    s += R('bore', '中心通孔', boreOff, '<circle cx="66" cy="80" r="6"/>');
+    s += R('slot', '顶面槽', slotOff, '<path d="M50 74 H82 V86 H50 Z"/>');
+    s += R('plate', '底板', false, '<path d="M148 124 H244 V104 H148 Z"/>');
+    s += R('boss', '凸台', false, '<path d="M176 104 H216 V58 H176 Z"/>');
+    s += R('chamfer', '顶倒角', chamferOff, '<path d="M176 58 L184 48 H208 L216 58"/>');
+    s += R('cbore', '沉孔', cbOff, '<path d="M188 48 V62 H204 V48"/>');
+    s += R('bore', '中心通孔', boreOff, '<path d="M192 48 V124 M200 48 V124"/>');
+    return s;
+  }
+
+  function sketchGeneric(hot) {
+    const chain = drawingForm.genericChain;
+    const feats = (chain && chain.features) || [];
+    const R = (id, label, body) => dpRg(id, label, hot, false, body);
+    let s = '<text x="8" y="14">特征链</text>';
+    s += R('base', '基体', '<path d="M70 128 H190 V100 H70 Z"/>');
+    const n = Math.min(feats.length, 4);
+    for (let i = 0; i < n; i++) {
+      const f = feats[i];
+      const y = 92 - i * 22;
+      const inset = 8 + i * 6;
+      s += R('f' + i, (f && (f.label || f.kind)) || ('特征 ' + (i + 1)),
+        '<path d="M' + (70 + inset) + ' ' + y + ' H' + (190 - inset) + ' V' + (y - 18) + ' H' + (70 + inset) + ' Z"/>');
+    }
+    if (!n) s += '<text x="78" y="78">还没有添加特征</text>';
+    return s;
+  }
+
+  function renderDrawingSketch() {
+    const host = document.getElementById('dpSketch');
+    if (!host) return;
+    const tpl = drawingForm.template;
+    const hot = dpHotIds(tpl, dpSketchHot);
+    let body = '';
+    if (tpl === 'flange') body = sketchFlange(hot);
+    else if (tpl === 'shaft') body = sketchShaft(hot);
+    else if (tpl === 'rectFlange') body = sketchRect(hot);
+    else if (tpl === 'generic') body = sketchGeneric(hot);
+    else body = sketchBracket(hot);
+    host.innerHTML = '<svg viewBox="0 0 260 148" role="img" aria-label="零件部位示意">' + body
+      + '</svg><div class="dp-sketch-cap">点一个尺寸，图上标出位置。</div>';
+  }
+
+  function sketchKeyFrom(el) {
+    if (!el || !el.dataset) return '';
+    if (el.dataset.dp) return el.dataset.dp;
+    if (el.dataset.dpAxis) return el.dataset.dpAxis;
+    if (el.dataset.gcBase != null || el.dataset.gcBaseKind != null) return 'base';
+    if (el.dataset.gcF != null && el.dataset.gcF !== '') return 'f' + el.dataset.gcF;
+    return '';
+  }
+
   function renderDrawingForm() {
     const host = document.getElementById('dpForm');
     if (!host) return;
@@ -7150,6 +7337,7 @@
     syncGenericBar();
     if (drawingForm.template === 'generic') {
       renderGenericForm(host);
+      renderDrawingSketch();
       return;
     }
     const openNow = {};
@@ -7226,10 +7414,13 @@
         scheduleDrawPreview();
       });
     });
+    renderDrawingSketch();
   }
 
   function showDpStep(n) {
     const step = n < 1 ? 1 : n > 3 ? 3 : n;
+    const leavingPreview = dpStep === 3 && step !== 3;
+    dpStep = step;
     [1, 2, 3].forEach(i => {
       const el = document.getElementById('dpStep' + i);
       if (el) el.style.display = i === step ? 'block' : 'none';
@@ -7237,6 +7428,10 @@
       if (tab) tab.classList.toggle('on', i === step);
     });
     if (step === 3) drawPreview();
+    else {
+      syncDrawingPreviewVisibility();
+      if (leavingPreview) restoreCamHome();
+    }
   }
 
   function focusDrawingStep(n) {
@@ -7292,7 +7487,92 @@
   let dpPreviewTimer = null;
   function scheduleDrawPreview() {
     clearTimeout(dpPreviewTimer);
-    dpPreviewTimer = setTimeout(drawPreview, 320);
+    dpPreviewTimer = setTimeout(() => {
+      renderDrawingSketch();
+      drawPreview();
+    }, 320);
+  }
+
+  /* 预览只在第 3 步占住画布。空画布的「从这开始」这时让开，零件取景到完整可见。 */
+  function syncDrawingPreviewVisibility() {
+    const mesh = drawingLivePreview && drawingLivePreview.mesh;
+    if (mesh) mesh.visible = dpStep === 3;
+    const es = document.getElementById('emptyState');
+    if (!es) return;
+    const hold = dpStep === 3 && !!mesh;
+    const show = objects.length === 0 && mode === 'model' && !hold;
+    es.style.display = show ? 'grid' : 'none';
+  }
+
+  function rememberCamHome() {
+    if (dpCamHome) return;
+    dpCamHome = {
+      x: cam.target.x, y: cam.target.y, z: cam.target.z,
+      radius: cam.radius, theta: cam.theta, phi: cam.phi
+    };
+  }
+
+  function restoreCamHome() {
+    if (!dpCamHome) return;
+    cam.target.set(dpCamHome.x, dpCamHome.y, dpCamHome.z);
+    cam.radius = dpCamHome.radius;
+    cam.theta = dpCamHome.theta;
+    cam.phi = dpCamHome.phi;
+    dpCamHome = null;
+    dpFramedKey = '';
+    if (scene.fog) { scene.fog.near = 520; scene.fog.far = 1100; }
+    applyCam();
+  }
+
+  function revealDrawingPreview() {
+    const mesh = drawingLivePreview && drawingLivePreview.mesh;
+    if (!mesh) return;
+    rememberCamHome();
+    mesh.visible = true;
+    mesh.updateWorldMatrix(true, true);
+    const box = new THREE.Box3().setFromObject(mesh);
+    if (!isFinite(box.min.x)) {
+      syncDrawingPreviewVisibility();
+      return;
+    }
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    const stageEl = document.getElementById('stage');
+    const w = Math.max(1, stageEl ? stageEl.clientWidth : 800);
+    const h = Math.max(1, stageEl ? stageEl.clientHeight : 600);
+    const aspect = Math.max(0.25, w / h);
+    const vHalf = (camera.fov * Math.PI / 180) / 2;
+    const hHalf = Math.atan(Math.tan(vHalf) * aspect);
+    const limit = Math.max(0.2, Math.min(vHalf, hHalf));
+    const radius = Math.max(8, sphere.radius);
+    const dist = (radius / Math.sin(limit)) * 1.55;
+    const key = drawingForm.template + ':' + Math.round(sphere.radius)
+      + ':' + Math.round(sphere.center.y) + ':' + Math.round(dist);
+    if (key !== dpFramedKey) {
+      dpFramedKey = key;
+      cam.target.copy(sphere.center);
+      cam.radius = Math.max(80, dist);
+      cam.theta = Math.PI * 0.28;
+      cam.phi = Math.PI * 0.36;
+      if (scene.fog) {
+        scene.fog.near = Math.max(520, dist * 0.92);
+        scene.fog.far = Math.max(1100, dist + radius * 8);
+      }
+      applyCam();
+    }
+    syncDrawingPreviewVisibility();
+  }
+
+  function syncLiveHint() {
+    const el = document.getElementById('dpLiveHint');
+    if (!el) return;
+    const ghost = drawingLivePreview && drawingLivePreview.mesh && drawingLivePreview.mesh.visible;
+    el.textContent = (!ghost && objects.length) ? '已生成实体，偏差见上方。' : '画布上是半透明预览。';
+  }
+
+  function finishDrawingPreview() {
+    syncDrawingPreviewVisibility();
+    if (dpStep === 3 && drawingLivePreview && drawingLivePreview.mesh) revealDrawingPreview();
+    syncLiveHint();
   }
 
   /* 实时预览：文字概况 + 半透明三维预览（复用特征树缓存） */
@@ -7304,16 +7584,18 @@
       out.style.color = '#B4472A';
       out.textContent = r.errors.map(e => e.message).join('\n');
       clearDrawingLivePreview();
+      finishDrawingPreview();
       return;
     }
     out.style.color = 'var(--ink-2)';
     const env = r.meta.envelope;
-    const lines = [r.meta.summary];
+    const lines = [];
+    if (r.meta.summary) lines.push(r.meta.summary);
     if (env) {
-      lines.push('外形 ' + trimMm(env.x) + ' × ' + trimMm(env.z) + ' × ' + trimMm(env.y) + ' mm（长×宽×高）');
+      lines.push('长×宽×高 ' + trimMm(env.x) + '×' + trimMm(env.z) + '×' + trimMm(env.y) + ' mm');
     }
-    lines.push('特征 ' + r.features.length + ' 个'
-      + (r.meta.holes != null ? ' · 孔 ' + r.meta.holes + ' 个' : '')
+    lines.push('特征 ' + r.features.length
+      + (r.meta.holes != null ? ' · 孔 ' + r.meta.holes : '')
       + (r.meta.totalHeight != null ? ' · 总高 ' + r.meta.totalHeight + ' mm' : ''));
     if (drawingForm.template === 'bracket' && Number(drawingForm.values.sideHoleDia) > 0) {
       const ax = drawingForm.values.sideHoleAxis || 'z';
@@ -7323,6 +7605,7 @@
     if (!Solid.ready) {
       lines.push('几何内核加载中，三维预览稍后出现…');
       out.textContent = lines.join('\n');
+      finishDrawingPreview();
       return;
     }
     try {
@@ -7362,7 +7645,7 @@
         lines.push('三维预览暂不可用（特征求值失败）');
       } else {
         const st = Solid.stats(drawingLivePreview.solid);
-        lines.push('三维预览已更新 · ' + st.tri + ' 面 · 体积 ' + Math.round(st.volume) + ' mm³');
+        lines.push('预览 ' + st.tri + ' 面 · ' + Math.round(st.volume) + ' mm³');
         try { if (mode === 'model') renderer.render(scene, camera); } catch (e) {}
       }
     } catch (e) {
@@ -7371,6 +7654,7 @@
       clearDrawingLivePreview();
     }
     out.textContent = lines.join('\n');
+    finishDrawingPreview();
   }
 
   function trimMm(v) {
@@ -7503,9 +7787,11 @@
 
     drawingForm.sourceObjId = rec.id;
     clearDrawingLivePreview();
+    dpCamHome = null;
     syncGenerateButtons();
     pushHistory();
     refreshAll();
+    applyTaskCat('create', true);
     const st = Solid.stats(rec.solid);
     const check = sanityAgainstParams(r, rec.solid);
     const preview = document.getElementById('dpPreview');
@@ -7514,6 +7800,7 @@
       preview.style.color = check.warn ? '#B4472A' : 'var(--ink-2)';
       preview.textContent = (check.warn ? '请核对：' : verb) + check.msg;
     }
+    syncLiveHint();
     toast((check.warn ? '请核对：' : (target ? '已更新 ' : '已生成 '))
       + tplName
       + ' · ' + st.tri + ' 面 · 体积 ' + Math.round(st.volume) + ' mm³ · '
@@ -7579,6 +7866,7 @@
         .map(k => '<option value="' + k + '">' + DrawingParams.TEMPLATES[k].name + '</option>').join('');
       tplSel.onchange = () => {
         drawingForm.template = tplSel.value;
+        dpSketchHot = '';
         drawingForm.values = DrawingParams.defaultsFor(tplSel.value);
         drawingForm.values.sideHoleAxis = 'z';
         drawingForm.groupsOpen = {};
@@ -7622,6 +7910,24 @@
     document.querySelectorAll('#dpSteps [data-dp-step]').forEach(btn => {
       btn.addEventListener('click', () => showDpStep(parseInt(btn.dataset.dpStep, 10)));
     });
+    const step2 = document.getElementById('dpStep2');
+    if (step2 && !step2.dataset.sketchBound) {
+      step2.dataset.sketchBound = '1';
+      step2.addEventListener('focusin', (e) => {
+        const key = sketchKeyFrom(e.target);
+        if (!key || key === dpSketchHot) return;
+        dpSketchHot = key;
+        renderDrawingSketch();
+      });
+      step2.addEventListener('focusout', () => {
+        setTimeout(() => {
+          if (step2.contains(document.activeElement)) return;
+          if (!dpSketchHot) return;
+          dpSketchHot = '';
+          renderDrawingSketch();
+        }, 0);
+      });
+    }
     const toParams = document.getElementById('dpToParams');
     if (toParams) toParams.onclick = () => showDpStep(2);
     const toPreview = document.getElementById('dpToPreview');

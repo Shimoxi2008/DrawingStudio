@@ -126,6 +126,7 @@
     '}',
     'html[data-theme="dark"] .viewsWrap{background:#FAF8F3}',
     'html[data-theme="dark"] .dbox{background:#FFFFFF}',
+    'html[data-theme="dark"] .dp-sketch{background:#FFFFFF;border-color:#3A3F4A;color:#6E685C}',
     'html[data-theme="dark"] .dbox.is-active{background:#F4F7FC;border-color:#1D4F91;box-shadow:inset 0 0 0 1px #1D4F91}',
     'html[data-theme="dark"] .axis-k.ax-x{color:#FF8B73}',
     'html[data-theme="dark"] .axis-k.ax-y{color:#5DDB8F}',
