@@ -440,6 +440,29 @@
   .dp-fold.collapsed > .dp-body{display:none}
   .dp-fold .dp-body{padding:0 var(--sp-2) var(--sp-2)}
   .dp-note{font-size:var(--fs-aux);color:var(--ink-3);margin:0 0 var(--sp-1);line-height:1.5}
+  .dp-read{display:flex;flex-direction:column;gap:var(--sp-3);margin:0 0 var(--sp-3)}
+  .dp-read > div > .btn{width:100%}
+  .dp-read-row{display:flex;gap:var(--sp-2);margin-top:var(--sp-2)}
+  .dp-read-row .btn{flex:1 1 auto;width:auto}
+  .dp-read-row .dp-key{flex:0 0 auto}
+  .dp-cap{margin:var(--sp-1) 0 0;font-size:var(--fs-aux);color:var(--ink-3);line-height:1.5}
+  /* 部位图是一张小图纸，深色模式下也保持浅纸面 */
+  .dp-sketch{
+    position:sticky;top:0;z-index:2;
+    margin:0 0 var(--sp-2);
+    padding:var(--sp-2);
+    background:#FFFFFF;
+    border:1px solid rgba(26,25,23,.14);
+    border-radius:var(--r-box);
+  }
+  .dp-sketch svg{display:block;width:100%;height:auto}
+  .dp-sketch .rg{fill:transparent;stroke:#1A1917;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+  .dp-sketch .rg.off{stroke:#8A857A;stroke-dasharray:3 2}
+  .dp-sketch .rg.hot{stroke:#1D4F91;stroke-width:2.15;fill:rgba(29,79,145,.16)}
+  .dp-sketch .rg.off.hot{stroke:#1D4F91;fill:rgba(29,79,145,.10)}
+  .dp-sketch .guide{fill:none;stroke:#7A7568;stroke-width:1;stroke-dasharray:5 2 1 2}
+  .dp-sketch text{font-size:12px;fill:#6E685C;font-family:inherit}
+  .dp-sketch-cap{margin-top:var(--sp-1);font-size:var(--fs-aux);color:#6E685C;line-height:1.5}
   .dbox .cap{position:absolute;top:var(--sp-2);left:var(--sp-3);font-size:var(--fs-aux);color:var(--ink-3)}
   .dbox .clr{position:absolute;top:var(--sp-1);right:var(--sp-2);font-size:var(--fs-aux);color:var(--ink-3);cursor:pointer;padding:var(--sp-1) var(--sp-2);border-radius:var(--r-ctrl);background:var(--control)}
   .dbox .clr:hover{color:var(--warn)}
@@ -959,14 +982,23 @@
 
         <div id="dpStep1">
           <div class="hint" style="margin:0 0 var(--sp-2);font-size:var(--fs-aux);line-height:1.5">先把图上的标注读进来，再去核对参数。也可以跳过，直接填数字。</div>
-          <div style="display:flex;gap:var(--sp-1);margin-bottom:var(--sp-2)">
-            <button class="btn" id="dpSmartScan" style="flex:1;font-size:var(--fs-ctrl)">智能识别标注</button>
-            <button class="btn" id="dpPickOnImage" style="flex:1;font-size:var(--fs-ctrl)" title="打开图纸，在标注位置点选，软件按附近特征判定参数">在图纸上点选</button>
-          </div>
-          <div style="display:flex;gap:var(--sp-1);margin-bottom:var(--sp-2)">
-            <button class="btn" id="dpAiRead" style="flex:1;font-size:var(--fs-ctrl)" title="上传图纸图片，由千问 VL 读取明确标注的尺寸">识别图纸</button>
-            <button class="btn" id="dpAiKey" style="font-size:var(--fs-ctrl)" title="设置本机加密保存的 DashScope API Key">设置密钥</button>
-            <input type="file" id="dpAiFile" accept="image/png,image/jpeg,image/webp" hidden>
+          <div class="dp-read">
+            <div>
+              <div class="field-label">先做这个</div>
+              <button class="btn" id="dpSmartScan" type="button">智能识别标注</button>
+              <div class="dp-cap">粘贴尺寸，本机识别。</div>
+            </div>
+            <div>
+              <div class="field-label">其他方式</div>
+              <button class="btn" id="dpPickOnImage" type="button" title="打开图纸，在标注位置点选，软件按附近特征判定参数">在图纸上点选</button>
+              <div class="dp-cap">点标注位置，再填数字。</div>
+              <div class="dp-read-row">
+                <button class="btn" id="dpAiRead" type="button" title="上传图纸图片，由千问 VL 读取明确标注的尺寸">识别图纸</button>
+                <button class="btn dp-key" id="dpAiKey" type="button" title="设置本机加密保存的 DashScope API Key">设置密钥</button>
+              </div>
+              <div class="dp-cap">上传图片，需桌面版和密钥。</div>
+              <input type="file" id="dpAiFile" accept="image/png,image/jpeg,image/webp" hidden>
+            </div>
           </div>
           <div id="aiPanel" style="display:none;border:1px solid var(--line-2);border-radius:var(--r-box);padding:var(--sp-2);margin-bottom:var(--sp-2);background:var(--panel,#fbfcfa)">
             <div style="display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-2)">
@@ -1006,6 +1038,7 @@
             <select id="dpTemplate" style="flex:1;font-size:var(--fs-ctrl)"></select>
           </div>
           <div class="hint" id="dpDesc" style="margin:0 0 var(--sp-2);font-size:var(--fs-aux)">按底座、立柱、顶套、孔、槽分组。填 0 表示不做这个特征。也可选「通用特征组合」自由声明特征链。</div>
+          <div id="dpSketch" class="dp-sketch" aria-live="polite"></div>
           <div id="dpGenericBar" style="display:none;gap:var(--sp-1);margin-bottom:var(--sp-2);flex-wrap:wrap">
             <select id="dpAddFeatureKind" style="flex:1;min-width:120px;font-size:var(--fs-ctrl)" title="添加特征"></select>
             <button class="btn" id="dpAddFeature" type="button" style="font-size:var(--fs-ctrl)">添加特征</button>
@@ -1020,9 +1053,9 @@
         </div>
 
         <div id="dpStep3" style="display:none">
-          <div class="hint" style="margin:0 0 var(--sp-2);font-size:var(--fs-aux);line-height:1.5">外形按长 X × 宽 Z × 高 Y。和参数一致后再生成。</div>
+          <div class="hint" style="margin:0 0 var(--sp-2);font-size:var(--fs-aux);line-height:1.5">外形按长×宽×高核对后再生成。</div>
           <pre id="dpPreview" style="margin:0 0 var(--sp-2);padding:var(--sp-2);background:var(--raised);border:1px solid var(--line-2);border-radius:var(--r-ctrl);font-size:var(--fs-aux);line-height:1.5;color:var(--ink-2);white-space:pre-wrap;min-height:48px">—</pre>
-          <div class="hint" id="dpLiveHint" style="margin:0 0 var(--sp-2);font-size:var(--fs-aux);color:var(--ink-3)">改参数时画布上会显示半透明三维预览。</div>
+          <div class="hint" id="dpLiveHint" style="margin:0 0 var(--sp-2);font-size:var(--fs-aux);color:var(--ink-3)">画布上是半透明预览。</div>
           <div style="display:flex;gap:var(--sp-1);flex-wrap:wrap">
             <button class="btn" id="dpBackParams" type="button">返回改参数</button>
             <button class="btn primary" id="dpGenerate" type="button" style="flex:1">更新此模型</button>
