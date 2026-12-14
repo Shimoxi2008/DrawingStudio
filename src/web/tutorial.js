@@ -456,6 +456,19 @@
     return r;
   }
 
+  function rawTargets(step) {
+    try {
+      var t = typeof step.target === 'function' ? step.target() : null;
+      if (!t) return [];
+      return (Array.isArray(t) ? t : [t]).filter(Boolean);
+    } catch (e) { return []; }
+  }
+  function revealStepTarget(step) {
+    if (!step || !window.__dsRevealEl) return;
+    rawTargets(step).forEach(function (el) {
+      try { window.__dsRevealEl(el); } catch (e) {}
+    });
+  }
   function safeTarget(step) {
     try {
       var t = typeof step.target === 'function' ? step.target() : null;
@@ -566,6 +579,7 @@
       finish(); return;
     }
 
+    revealStepTarget(step);
     var t = safeTarget(step);
     reveal(t);
     ensureRing();
@@ -581,6 +595,7 @@
         var tt = safeTarget(s);
         if (!tt) {
           s._missing = true;
+          if (!s._revealed) { s._revealed = true; revealStepTarget(s); }
         } else if (s._missing) {
           s._missing = false;
           reveal(tt);

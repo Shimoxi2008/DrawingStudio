@@ -24,6 +24,7 @@
 
   /* ---------- 命令来源 ---------- */
   var SOURCES = [
+    { sel: '#taskCats button',            group: '建模任务' },
     { sel: '#barModel button',            group: '建模' },
     { sel: '#barViews button',            group: '三视图' },
     { sel: '#barFrom button',             group: '由视图建形' },
@@ -97,6 +98,14 @@
       sec.classList.remove('collapsed');
       folded.push(sec);
     });
+    /* 非当前分类是 display:none，扫描时临时打开，列完还原。执行时再切到对应分类。 */
+    var parked = [];
+    Array.prototype.forEach.call(document.querySelectorAll('#rightPanel .sec[data-cat]'), function (sec) {
+      if (sec.style.display === 'none') {
+        parked.push(sec);
+        sec.style.display = 'block';
+      }
+    });
     if (folded.length) { void document.body.offsetHeight; }
 
     try {
@@ -132,6 +141,7 @@
       });
     } finally {
       folded.forEach(function (sec) { sec.classList.add('collapsed'); });
+      parked.forEach(function (sec) { sec.style.display = 'none'; });
     }
 
     commands = out;
@@ -360,9 +370,14 @@
     close();
     setTimeout(function () {
       try {
+        var sec = cmd.el.closest ? cmd.el.closest('.sec') : null;
+        var wasHidden = !!(sec && sec.style.display === 'none');
+        var wasCollapsed = !!(sec && sec.classList.contains('collapsed'));
+        if (window.__dsRevealEl) window.__dsRevealEl(cmd.el);
+        if (cmd.el.tagName === 'H4' && (wasHidden || wasCollapsed)) return;
         if (cmd.collapsedSec && cmd.collapsedSec.classList.contains('collapsed')) {
           var h = cmd.collapsedSec.querySelector('h4');
-          if (h) h.click();        // 用 app 自己的折叠逻辑，顺带写入偏好
+          if (h) h.click();
         }
         cmd.el.click();
       } catch (e) {

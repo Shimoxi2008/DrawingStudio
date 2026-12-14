@@ -98,7 +98,8 @@
   /* ---------- 左：画布列 ---------- */
   .left{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
   .topbar{
-    display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-3) var(--sp-4) 0;flex:0 0 auto;
+    display:flex;align-items:center;gap:var(--sp-3);padding:0 var(--sp-4);flex:0 0 auto;
+    min-height:48px;background:var(--panel);border-bottom:1px solid var(--line);
   }
   .logo{display:flex;align-items:center;gap:var(--sp-2)}
   .logo svg{display:block;flex:0 0 auto}
@@ -112,7 +113,18 @@
   }
   .tabs button.on{background:var(--control);color:var(--ink);font-weight:500;box-shadow:var(--sh-1)}
 
-  .actions{display:flex;align-items:center;gap:6px;padding:var(--sp-2) var(--sp-4) 0;flex:0 0 auto;flex-wrap:nowrap;max-height:40px;overflow-x:auto;overflow-y:hidden}
+  .actions{
+    display:flex;align-items:center;gap:0;padding:0 var(--sp-3);flex:0 0 auto;flex-wrap:nowrap;
+    height:44px;max-height:44px;overflow:hidden;background:var(--panel);border-bottom:1px solid var(--line);
+  }
+  .bar-scroll{
+    display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto;
+    overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+  }
+  .bar-scroll::-webkit-scrollbar{height:0}
+  .tb-group{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .tb-sep{width:1px;height:16px;background:var(--line-2);flex:0 0 auto;margin:0 4px}
+  .tb-tail{display:flex;align-items:center;gap:6px;flex:0 0 auto;margin-left:8px}
   .bar-more{position:relative;flex:0 0 auto}
   .bar-more > summary{
     list-style:none;font:inherit;font-size:var(--fs-ctrl);color:var(--ink);background:var(--control);
@@ -182,7 +194,10 @@
   }
   #sketchHint{display:none}
   /* 第二行：工具可横向滚动，视角按钮钉在右侧，窄窗也不把「左视 / 俯视」挤出画面 */
-  .chips{display:flex;gap:6px;padding:0 var(--sp-4) var(--sp-2);flex-wrap:nowrap;flex:0 0 auto;align-items:center;max-width:100%;min-width:0}
+  .chips{
+    display:flex;gap:6px;padding:0 var(--sp-3);flex-wrap:nowrap;flex:0 0 auto;align-items:center;
+    max-width:100%;min-width:0;height:40px;background:var(--panel);border-bottom:1px solid var(--line);
+  }
   .chips-tools{
     display:flex;gap:6px;align-items:center;flex:1 1 auto;min-width:0;
     overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--ink-3) transparent;
@@ -213,17 +228,17 @@
   .chip.warm.on{background:var(--warn-soft);border-color:rgba(180,71,42,.45);color:var(--warn)}
 
   .stage{
-    flex:1;position:relative;margin:0 var(--sp-4) var(--sp-3);border-radius:var(--r-box);overflow:hidden;
-    background:#E8E5DE;border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.6);
+    flex:1;position:relative;margin:0;border-radius:0;overflow:hidden;
+    background:#E8E5DE;border:0;box-shadow:none;
   }
   canvas{display:block;width:100%;height:100%}
   .axiswidget{position:absolute;left:var(--sp-3);bottom:var(--sp-6);pointer-events:none;opacity:.9;overflow:visible}
   .vlabel{position:absolute;font-size:var(--fs-aux);color:var(--ink-3);pointer-events:none}
   .statusbar{
-    flex:0 0 auto;margin:0 var(--sp-4) var(--sp-2);padding:4px var(--sp-3);min-height:32px;height:auto;background:var(--control);
-    border:1px solid var(--line);border-radius:var(--r-box);display:flex;align-items:center;
+    flex:0 0 auto;margin:0;padding:0 var(--sp-3);min-height:32px;height:32px;background:var(--panel);
+    border:0;border-top:1px solid var(--line);border-radius:0;display:flex;align-items:center;
     gap:var(--sp-3);font-size:var(--fs-ctrl);color:var(--ink-2);
-    font-variant-numeric:tabular-nums;flex-wrap:nowrap;overflow:hidden;white-space:normal;
+    font-variant-numeric:tabular-nums;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;
     order:99;margin-top:auto;
   }
   .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);flex:0 0 auto}
@@ -266,7 +281,7 @@
   /* 展开的那张抬起来一点，一眼看出哪块是打开着的 */
   .sec:not(.collapsed){box-shadow:var(--sh-1)}
   /* 在卡片里编辑时描边转强调色、带一圈很淡的光，跟全站的发光语言同一套 */
-  .sec:focus-within{border-color:var(--sel-line);box-shadow:0 0 0 3px var(--glow-soft)}
+  .sec:focus-within{border-color:var(--sel-line);box-shadow:var(--sh-1)}
   /* 标题行：整行可点，最小高度 40px（内容居中），够手指也够鼠标 */
   .sec h4{
     font-size:var(--fs-body);font-weight:500;line-height:1.4;color:var(--ink);letter-spacing:0;
@@ -358,7 +373,7 @@
   .obj.on{border-color:var(--sel-line);background:var(--sel-bg)}
   .obj .idx{font-size:var(--fs-aux);color:var(--ink-3);padding-top:2px;font-variant-numeric:tabular-nums;font-family:var(--mono)}
   .obj .meta{flex:1;min-width:0}
-  .obj .nm{font-size:var(--fs-ctrl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .obj .nm{font-size:var(--fs-body);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .obj .sub{font-size:var(--fs-aux);color:var(--ink-3)}
   .obj .eye{font-size:var(--fs-body);color:var(--ink-3);line-height:1;padding:var(--sp-1);cursor:pointer;display:flex}
   .obj .eye:hover{color:var(--accent)}
@@ -395,15 +410,19 @@
   .empty{font-size:var(--fs-ctrl);color:var(--ink-3);padding:var(--sp-2) 0}
 
   /* ---------- 三视图 ---------- */
-  .viewsWrap{flex:1;position:relative;margin:0 var(--sp-4) var(--sp-3);border-radius:var(--r-box);overflow:hidden;background:#FAF8F3;border:1px solid var(--line)}
-  .vgrid{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
-  .vcell{position:relative;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .viewsWrap{
+    flex:1;position:relative;margin:var(--sp-3) var(--sp-4);border-radius:2px;overflow:hidden;
+    background:#FAF8F3;border:1px solid rgba(26,25,23,.14);
+    box-shadow:0 1px 2px rgba(20,18,14,.05),0 8px 20px rgba(20,18,14,.05);
+  }
+  .vgrid{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;background:transparent}
+  .vcell{position:relative;border-right:1px solid rgba(26,25,23,.12);border-bottom:1px solid rgba(26,25,23,.12);border-radius:0;box-shadow:none;background:transparent}
   .vcell:nth-child(2n){border-right:0}
   .vcell:nth-child(n+3){border-bottom:0}
   .vcell svg{position:absolute;inset:0;width:100%;height:100%}
   #previewCell canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
   /* z-index：轴测格的 canvas 是后插入的绝对定位元素，会把格标题盖掉 */
-  .vcap{position:absolute;z-index:1;top:var(--sp-2);left:var(--sp-3);font-size:var(--fs-aux);color:var(--ink-3);letter-spacing:0}
+  .vcap{position:absolute;z-index:1;top:var(--sp-2);left:var(--sp-3);font-size:var(--fs-ctrl);font-weight:500;color:var(--ink-2);letter-spacing:0;background:transparent;border-radius:0;padding:0}
   /* 提示改走底部状态栏，不再用画布下沿黑条挡网格 */
   .toast{display:none!important;opacity:0;pointer-events:none}
 
@@ -516,12 +535,17 @@
   #emptyState{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:4}
   .es-card{
     pointer-events:auto;text-align:center;background:rgba(255,255,255,.94);border:1px solid var(--line);
-    border-radius:var(--r-pop);box-shadow:var(--sh-2);padding:var(--sp-6);max-width:420px;
+    border-radius:var(--r-pop);box-shadow:var(--sh-2);padding:var(--sp-6);width:min(360px,calc(100% - 32px));
   }
-  .es-title{font-size:var(--fs-title);font-weight:700;color:var(--ink);margin-bottom:var(--sp-4)}
+  .es-title{font-size:var(--fs-title);font-weight:500;color:var(--ink);margin-bottom:var(--sp-1)}
+  .es-sub{font-size:var(--fs-ctrl);color:var(--ink-3);margin-bottom:var(--sp-4)}
   .es-btns{display:flex;flex-direction:column;gap:var(--sp-2)}
-  .es-btns .btn,.es-btns select{height:36px;line-height:34px;font-size:var(--fs-body);width:100%}
-  .es-hint{margin-top:var(--sp-3);font-size:var(--fs-aux);color:var(--ink-3)}
+  .es-btns .btn{height:36px;line-height:34px;font-size:var(--fs-body);width:100%}
+  .es-aux{display:flex;justify-content:center;align-items:center;gap:var(--sp-4);margin-top:var(--sp-3)}
+  .es-aux select{height:28px;max-width:148px;border:0;background:transparent;color:var(--ink-2);font-size:var(--fs-ctrl)}
+  .es-link{border:0;background:none;padding:0;height:auto;font:inherit;font-size:var(--fs-ctrl);color:var(--ink-3);cursor:pointer}
+  .es-link:hover{color:var(--accent)}
+  .es-hint{margin-top:var(--sp-2);font-size:var(--fs-aux);color:var(--ink-3)}
 
   /* ---------- 布尔画布拾取浮条 ---------- */
   #boolFloat{position:fixed;z-index:92;display:none;background:var(--panel);border:1px solid var(--line-2);border-radius:var(--r-ctrl);box-shadow:var(--sh-2);padding:var(--sp-1);gap:var(--sp-1);align-items:center}
@@ -583,6 +607,89 @@
     text-align:center;
   }
 
+  /* ---------- 工作台重规划：分类、三轴、纸面、参数层 ---------- */
+  .panel-head{flex:0 0 auto;padding:var(--sp-2) var(--sp-3);background:var(--panel);border-bottom:1px solid var(--line)}
+  .panel-head[hidden]{display:none}
+  .task-cats{display:flex;gap:2px;padding:2px;background:var(--raised);border-radius:var(--r-row)}
+  .task-cats button{
+    flex:1;border:1px solid transparent;background:transparent;font:inherit;font-size:var(--fs-body);
+    color:var(--ink-2);height:32px;border-radius:var(--r-ctrl);cursor:pointer;
+  }
+  .task-cats button.on{background:var(--sel-bg);border-color:var(--sel-line);color:var(--sel-ink);font-weight:500}
+  .task-cats button:hover{color:var(--ink)}
+  #rightScroll{display:flex;flex-direction:column}
+  #secObj{order:1}#secTransform{order:2}
+  #secLib{order:3}#secDrawing{order:4}
+  #secBool{order:5}#secCut{order:6}#secFeature{order:7}#secRepair{order:8}
+  #secViewOpts{order:20}#secSheet{order:21}
+  #rightPanel:not(.ws-ready) .sec[data-cat="object"],
+  #rightPanel:not(.ws-ready) .sec[data-cat="modify"],
+  #secSheet{display:none}
+
+  .axis-group.row{display:block;margin:0 0 var(--sp-3)}
+  .axis-group.row label{width:auto;display:flex;flex-direction:column;align-items:stretch;gap:var(--sp-1);font-size:var(--fs-aux);color:var(--ink-3)}
+  .axis-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:var(--sp-1)}
+  .axis-name{font-size:var(--fs-ctrl);font-weight:500;color:var(--ink)}
+  .axis-unit{font-size:var(--fs-aux);color:var(--ink-3)}
+  .axis-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-2)}
+  .axis-k{font-size:var(--fs-aux);font-weight:500;line-height:1.2}
+  .axis-k.ax-x{color:#C4472E}.axis-k.ax-y{color:#1F7A46}.axis-k.ax-z{color:#1D4F91}
+  .axis-group input[type=number]{
+    width:100%;flex:none;height:32px;text-align:right;font-size:var(--fs-body);
+    font-family:var(--mono);font-variant-numeric:tabular-nums;padding:0 6px;min-width:0;
+  }
+  .axis-rule{height:1px;background:var(--line);margin:var(--sp-1) 0 var(--sp-3)}
+  #secSheet select,#secSheet .btn{width:100%}
+  #secSheet .field-label{margin-top:var(--sp-2)}
+  #secLib .shapes{gap:var(--sp-2)}
+  #secLib .shape{
+    flex-direction:column;justify-content:center;align-items:center;text-align:center;
+    gap:6px;min-height:84px;padding:var(--sp-3) var(--sp-2);border-radius:var(--r-box);
+  }
+  #secLib .shape svg{width:28px;height:28px}
+  #secLib .shape span{font-size:var(--fs-ctrl);color:var(--ink-2);line-height:1.3}
+  #secLib .shape:hover span{color:var(--accent)}
+  .objlist{max-height:180px}
+  .chip-cluster{display:flex;flex:0 0 auto;border:1px solid var(--line-2);border-radius:var(--r-row);overflow:hidden}
+  .chip-cluster .chip{border:0;border-radius:0}
+  .chip-cluster .chip+.chip{border-left:1px solid var(--line)}
+  .chip-seg{margin:0;height:26px;border-radius:var(--r-row);flex:0 0 auto}
+  .chip-seg button{height:26px;line-height:24px;font-size:var(--fs-aux);padding:0 8px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+  #barViews select{max-width:132px}
+  #barFrom #solverStatus{flex:1 1 80px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #solverStatus.is-parked{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);border:0}
+  .sb-solver{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-ctrl);color:var(--ink-2);font-variant-numeric:tabular-nums}
+  .sb-solver[hidden]{display:none}
+  #clearBtn.danger{color:var(--warn);border-color:rgba(180,71,42,.45)}
+  #clearBtn.danger:hover{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+  #clearBtn.primary,#clearBtn.danger.primary{background:var(--warn);border-color:var(--warn);color:#fff}
+  #clearBtn.primary:hover{background:var(--warn);border-color:var(--warn);color:#fff}
+  .more-danger{margin-top:var(--sp-3);padding-top:var(--sp-3)}
+  .dbox.is-active{border-color:#1D4F91;background:#F4F7FC;box-shadow:inset 0 0 0 1px #1D4F91}
+  .from-more>.from-param{padding:0;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+  .from-param-head{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--line);flex:0 0 auto}
+  .from-param-title{flex:1;font-size:var(--fs-body);font-weight:500}
+  .from-back,.from-x{border:0;background:transparent;color:var(--ink-2);font:inherit;font-size:var(--fs-ctrl);height:28px;padding:0 var(--sp-2);border-radius:var(--r-ctrl);cursor:pointer}
+  .from-back{display:none}
+  .from-more.is-narrow.is-drill .from-back{display:inline-flex;align-items:center}
+  .from-param-body{display:flex;min-height:0;flex:1 1 auto}
+  .from-param-nav{display:flex;flex-direction:column;gap:2px;width:132px;flex:0 0 132px;padding:var(--sp-2);border-right:1px solid var(--line)}
+  .from-param-nav button{display:flex;align-items:center;width:100%;text-align:left;height:32px;border:0;background:transparent;border-radius:var(--r-ctrl);font:inherit;font-size:var(--fs-ctrl);color:var(--ink-2);cursor:pointer;padding:0 var(--sp-2)}
+  .from-param-nav button.on{background:var(--sel-bg);color:var(--sel-ink);font-weight:500}
+  .from-param-pane{flex:1;min-width:0;overflow:auto;padding:var(--sp-3)}
+  .from-pane-title{font-size:var(--fs-body);font-weight:500;margin-bottom:var(--sp-2)}
+  .from-param-pane .more-group{border:0;margin:0;padding:0}
+  .from-param [hidden]{display:none !important}
+  .from-param-pane .more-cap{display:none}
+  .field-label{font-size:var(--fs-aux);color:var(--ink-2);margin:0 0 var(--sp-1)}
+  .from-more.is-narrow:not(.is-drill) .from-param-pane{display:none}
+  .from-more.is-narrow:not(.is-drill) .from-param-nav{width:auto;flex:1;border-right:0}
+  .from-more.is-narrow.is-drill .from-param-nav{display:none}
+  .from-more.is-narrow.is-drill .from-pane-title{display:none}
+  .from-more.is-narrow .from-param-nav button::after{content:'›';margin-left:auto;color:var(--ink-3)}
+  @media (min-width:1280px){#barViews select{max-width:168px}}
+
   @media (prefers-reduced-motion: reduce){
     .btn,.chip,.seg button,.shape,.obj,.tabs button,select,input{transition:none}
     .btn:active,.chip:active,.seg button:active,.shape:active,.tabs button:active{transform:none}
@@ -596,41 +703,53 @@
 <div class="app">
   <!-- ============ 左侧面板 ============ -->
   <aside class="right" id="rightPanel">
-    <div class="rightScroll" id="rightScroll">
-      <div id="quickStart" style="position:sticky;top:0;z-index:3;display:flex;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);margin:0 0 var(--sp-4);background:var(--panel);border-bottom:1px solid var(--line)">
-        <button class="btn" id="qsShape" title="展开形体库，加一个形体" style="flex:1">加形体</button>
-        <button class="btn" id="qsDraw" title="按图纸标注填尺寸，生成精确零件" style="flex:1">照图纸建</button>
-        <button class="btn" id="qsHelp" title="3 分钟上手">上手</button>
+    <div class="panel-head" id="panelHead">
+      <div class="task-cats" id="taskCats" role="tablist" aria-label="建模任务">
+        <button type="button" role="tab" data-cat="object" id="catObject" aria-selected="false">物体</button>
+        <button type="button" role="tab" data-cat="create" id="catCreate" aria-selected="true">创建</button>
+        <button type="button" role="tab" data-cat="modify" id="catModify" aria-selected="false">修改</button>
       </div>
-    <!-- 变换 -->
-    <section class="sec" id="secTransform">
+    </div>
+    <div class="rightScroll" id="rightScroll">
+    <!-- 变换：位置/旋转与尺寸共用 X Y Z 列。尺寸行标明长/高/宽，避免和位置列读错。 -->
+    <section class="sec" id="secTransform" data-cat="object" style="display:none">
       <h4><span class="n">1</span>变换</h4>
       <div id="trBox">
-        <div class="row"><label>位置</label>
-          <input type="number" id="px" step="1"><span class="u">X</span>
-          <input type="number" id="py" step="1"><span class="u">Y</span>
-          <input type="number" id="pz" step="1"><span class="u">Z</span>
+        <div class="axis-group row">
+          <div class="axis-head"><span class="axis-name">位置</span><span class="axis-unit">mm</span></div>
+          <div class="axis-cols">
+            <label class="axis-col"><span class="axis-k ax-x">X</span><input type="number" id="px" step="1" aria-label="位置 X"></label>
+            <label class="axis-col"><span class="axis-k ax-y">Y</span><input type="number" id="py" step="1" aria-label="位置 Y"></label>
+            <label class="axis-col"><span class="axis-k ax-z">Z</span><input type="number" id="pz" step="1" aria-label="位置 Z"></label>
+          </div>
         </div>
-        <div class="row"><label>旋转</label>
-          <input type="number" id="rx" step="5"><span class="u">X</span>
-          <input type="number" id="ry" step="5"><span class="u">Y</span>
-          <input type="number" id="rz" step="5"><span class="u">Z</span>
+        <div class="axis-group row">
+          <div class="axis-head"><span class="axis-name">旋转</span><span class="axis-unit">°</span></div>
+          <div class="axis-cols">
+            <label class="axis-col"><span class="axis-k ax-x">X</span><input type="number" id="rx" step="5" aria-label="旋转 X"></label>
+            <label class="axis-col"><span class="axis-k ax-y">Y</span><input type="number" id="ry" step="5" aria-label="旋转 Y"></label>
+            <label class="axis-col"><span class="axis-k ax-z">Z</span><input type="number" id="rz" step="5" aria-label="旋转 Z"></label>
+          </div>
         </div>
-        <div class="row"><label>尺寸</label>
-          <input type="number" id="sx" step="1" title="长（X 轴）"><span class="u">长 X</span>
-          <input type="number" id="sz" step="1" title="宽（Z 轴）"><span class="u">宽 Z</span>
-          <input type="number" id="sy" step="1" title="高（Y 轴）"><span class="u">高 Y</span>
+        <div class="axis-rule"></div>
+        <div class="axis-group row">
+          <div class="axis-head"><span class="axis-name">尺寸</span><span class="axis-unit">mm</span></div>
+          <div class="axis-cols">
+            <label class="axis-col"><span class="axis-k ax-x">长 X</span><input type="number" id="sx" step="1" title="长（X 轴）" aria-label="尺寸 长 X"></label>
+            <label class="axis-col"><span class="axis-k ax-y">高 Y</span><input type="number" id="sy" step="1" title="高（Y 轴）" aria-label="尺寸 高 Y"></label>
+            <label class="axis-col"><span class="axis-k ax-z">宽 Z</span><input type="number" id="sz" step="1" title="宽（Z 轴）" aria-label="尺寸 宽 Z"></label>
+          </div>
         </div>
       </div>
       <div class="empty" id="trEmpty">未选中物体</div>
-      <!-- 没选中物体时整块藏起来，避免空画布展开一排空输入框 -->
       <div id="trExtras">
-      <!-- 轴顺序跟上面「尺寸」行一致：长 X / 宽 Z / 高 Y。两行同形输入框挨着，
-           顺序错一个就是读错尺寸。 -->
-      <div class="row" style="margin-top:var(--sp-2)" title="长 X / 宽 Z / 高 Y，单位 mm"><label>目标尺寸</label>
-        <input type="number" id="targetDimX" min="0.01" step="0.1" aria-label="目标尺寸 长（X 轴）毫米"><span class="u">长 X</span>
-        <input type="number" id="targetDimZ" min="0.01" step="0.1" aria-label="目标尺寸 宽（Z 轴）毫米"><span class="u">宽 Z</span>
-        <input type="number" id="targetDimY" min="0.01" step="0.1" aria-label="目标尺寸 高（Y 轴）毫米"><span class="u">高 Y</span>
+      <div class="axis-group row" title="长 X / 高 Y / 宽 Z，与尺寸行同一列">
+        <div class="axis-head"><span class="axis-name">目标尺寸</span><span class="axis-unit">mm</span></div>
+        <div class="axis-cols">
+          <label class="axis-col"><span class="axis-k ax-x">长 X</span><input type="number" id="targetDimX" min="0.01" step="0.1" aria-label="目标尺寸 长（X 轴）毫米"></label>
+          <label class="axis-col"><span class="axis-k ax-y">高 Y</span><input type="number" id="targetDimY" min="0.01" step="0.1" aria-label="目标尺寸 高（Y 轴）毫米"></label>
+          <label class="axis-col"><span class="axis-k ax-z">宽 Z</span><input type="number" id="targetDimZ" min="0.01" step="0.1" aria-label="目标尺寸 宽（Z 轴）毫米"></label>
+        </div>
       </div>
       <button class="btn" id="applyTargetDimsBtn" style="width:100%;margin-top:var(--sp-1)">按目标尺寸缩放</button>
       <div class="note" id="modelQualityReport" style="margin-top:var(--sp-2);font-size:var(--fs-aux);line-height:1.6">选择物体后显示尺寸与网格状态</div>
@@ -638,7 +757,7 @@
     </section>
 
     <!-- 物体 -->
-    <section class="sec" id="secObj">
+    <section class="sec" id="secObj" data-cat="object" style="display:none">
       <h4><span class="n">2</span>物体 <span id="objCount" style="color:var(--ink-3);font-weight:400">0</span></h4>
       <div class="objlist" id="objList"></div>
       <div class="row" style="margin-top:var(--sp-2);gap:var(--sp-2)">
@@ -648,7 +767,7 @@
     </section>
 
     <!-- 布尔 -->
-    <section class="sec" id="secBool">
+    <section class="sec" id="secBool" data-cat="modify" style="display:none">
       <h4><span class="n">3</span>布尔修改器</h4>
       <div class="field-label">目标物体（被修改）</div>
       <select id="boolTarget" style="width:100%;margin-bottom:var(--sp-3)"></select>
@@ -665,7 +784,7 @@
     </section>
 
     <!-- 切割剖视 -->
-    <section class="sec" id="secCut">
+    <section class="sec" id="secCut" data-cat="modify" style="display:none">
       <h4><span class="n">4</span>切割 · 剖视</h4>
 
       <div class="field-label">目标物体</div>
@@ -734,7 +853,7 @@
 
     <!-- 形体库 -->
     <!-- 模型修复 -->
-    <section class="sec" id="secRepair">
+    <section class="sec" id="secRepair" data-cat="modify" style="display:none">
       <h4><span class="n">5</span>模型修复</h4>
       <div class="field-label">检查对象</div>
       <select id="repairTarget" style="width:100%;margin-bottom:var(--sp-2)"></select>
@@ -775,7 +894,7 @@
     </section>
 
     <!-- 工程特征 -->
-    <section class="sec" id="secFeature">
+    <section class="sec" id="secFeature" data-cat="modify" style="display:none">
       <h4><span class="n">6</span>工程特征</h4>
       <div class="field-label">作用对象</div>
       <select id="featureTarget" style="width:100%;margin-bottom:var(--sp-2)"></select>
@@ -830,7 +949,7 @@
     </section>
 
       <!-- 从图纸参数建模：读标注 → 核对参数 → 预览后生成 -->
-      <section class="sec" id="secDrawing">
+      <section class="sec" id="secDrawing" data-cat="create">
         <h4><span class="n">7</span>从图纸参数建模</h4>
         <div class="dp-steps" id="dpSteps">
           <button type="button" data-dp-step="1">1 读标注</button>
@@ -913,9 +1032,23 @@
       </section>
 
       <!-- 形体库：随左侧面板一起滚动 -->
-      <section class="sec" id="secLib">
+      <section class="sec" id="secLib" data-cat="create">
         <h4><span class="n">8</span>形体库</h4>
         <div class="shapes" id="shapeLib"></div>
+      </section>
+      <section class="sec collapsed" id="secSheet">
+        <h4>图纸设置</h4>
+        <div class="field-label">布局</div>
+        <select id="layoutMode" title="视图布局">
+          <option value="first">第一角布局</option>
+          <option value="third">第三角布局</option>
+          <option value="custom">自定义布局</option>
+        </select>
+        <div class="field-label">图幅</div>
+        <select id="sheetSize" title="图幅"><option value="A4">A4</option><option value="A3">A3</option><option value="A2">A2</option><option value="A1">A1</option></select>
+        <button class="btn" id="titleBlockBtn" title="填写零件名称、图号、材料、比例等标题栏信息" style="margin-top:var(--sp-2)">标题栏…</button>
+        <label class="check"><input type="checkbox" id="sheetFrame" checked>图框</label>
+        <div id="sheetOpts"></div>
       </section>
     </div>
   </aside>
@@ -951,92 +1084,151 @@
 
     <!-- 建模工具栏 -->
     <div class="actions" id="barModel">
-      <button class="btn" id="importMeshBtn" title="导入封闭 STL 或 OBJ 三角网格">导入 STL / OBJ</button>
-      <select id="modelUpAxis" title="导入模型文件的上方向" aria-label="导入模型的上方向"><option value="y">Y 向上</option><option value="z">Z 向上</option></select>
-      <input id="modelFileInput" type="file" accept=".stl,.obj,.glb,model/stl,model/gltf-binary,application/sla,text/plain" hidden>
-      <button class="btn" id="exportStlBtn" title="导出当前选中物体为 STL">导出 STL</button>
-      <button class="btn" id="exportObjBtn" title="导出当前选中物体为 OBJ">导出 OBJ</button>
-      <button class="btn icon" id="undoBtn" title="撤销" aria-label="撤销"></button>
-      <button class="btn icon" id="redoBtn" title="重做" aria-label="重做"></button>
-      <button class="btn" id="boolPickBtn" title="在画布上点 A（被修改）再点 B（工具），浮条选并/差/交">画布布尔</button>
-      <button class="btn icon" id="prefsBtn" title="偏好与示例：音效、音量、载入示例" aria-label="偏好与示例"></button>
-      <details class="bar-more" id="barModelMore">
-        <summary>更多</summary>
-        <div class="bar-more-menu">
-          <button class="btn" id="douyinExportBtn" title="生成抖音竖屏素材：36 帧转台 ZIP、透明 4K 等轴测图、自动标注卡">抖音素材</button>
-          <button class="btn" id="saveProjectBtn" title="保存当前工程项目">保存项目</button>
-          <button class="btn" id="loadProjectBtn" title="打开工程项目">打开项目</button>
-          <button class="btn" id="inspectModelBtn" title="检查当前模型的尺寸和网格状态">模型检查</button>
-          <button class="btn" id="measureModelBtn" title="测量并设置选中模型的目标尺寸">尺寸测量</button>
-          <button class="btn" id="clearBtn">清空模型</button>
-          <button class="btn" id="howBtn">帮助</button>
-          <input id="projectFileInput" type="file" accept=".drawing,.json,application/json" hidden>
-          <label class="check" style="margin:0;white-space:nowrap"><input type="checkbox" id="clickSound" checked>点击音效</label>
-          <input type="range" id="clickVolume" min="0" max="100" value="65" step="5" title="点击音效音量" aria-label="点击音效音量" style="width:120px">
-          <select id="sampleSel">
-            <option value="">载入示例…</option>
-            <option value="cone">圆锥 + 圆柱孔 + 切块</option>
-            <option value="block">带孔方块</option>
-            <option value="bracket">L 形支架</option>
-            <option value="frustum">圆台 + 通孔</option>
-          </select>
+      <div class="bar-scroll">
+        <div class="tb-group">
+          <button class="btn" id="importMeshBtn" title="导入封闭 STL 或 OBJ 三角网格">导入 STL / OBJ</button>
+          <select id="modelUpAxis" title="导入模型文件的上方向" aria-label="导入模型的上方向"><option value="y">Y 向上</option><option value="z">Z 向上</option></select>
+          <input id="modelFileInput" type="file" accept=".stl,.obj,.glb,model/stl,model/gltf-binary,application/sla,text/plain" hidden>
         </div>
-      </details>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <div class="tb-group">
+          <button class="btn icon" id="undoBtn" title="撤销" aria-label="撤销"></button>
+          <button class="btn icon" id="redoBtn" title="重做" aria-label="重做"></button>
+        </div>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <div class="tb-group">
+          <button class="btn" id="boolPickBtn" title="在画布上点 A（被修改）再点 B（工具），浮条选并/差/交">画布布尔</button>
+        </div>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <details class="bar-more" id="barModelExport">
+          <summary>导出</summary>
+          <div class="bar-more-menu">
+            <button class="btn" id="exportStlBtn" title="导出当前选中物体为 STL">导出 STL</button>
+            <button class="btn" id="exportObjBtn" title="导出当前选中物体为 OBJ">导出 OBJ</button>
+          </div>
+        </details>
+      </div>
+      <div class="tb-tail">
+        <button class="btn icon" id="prefsBtn" title="偏好与示例：音效、音量、载入示例" aria-label="偏好与示例"></button>
+        <details class="bar-more" id="barModelMore">
+          <summary>更多</summary>
+          <div class="bar-more-menu">
+            <div class="more-group">
+              <div class="more-cap">项目</div>
+              <button class="btn" id="saveProjectBtn" title="保存当前工程项目">保存项目</button>
+              <button class="btn" id="loadProjectBtn" title="打开工程项目">打开项目</button>
+              <input id="projectFileInput" type="file" accept=".drawing,.json,application/json" hidden>
+            </div>
+            <div class="more-group">
+              <div class="more-cap">检查与测量</div>
+              <button class="btn" id="inspectModelBtn" title="检查当前模型的尺寸和网格状态">模型检查</button>
+              <button class="btn" id="measureModelBtn" title="测量并设置选中模型的目标尺寸">尺寸测量</button>
+            </div>
+            <div class="more-group">
+              <div class="more-cap">示例与素材</div>
+              <select id="sampleSel" aria-label="载入示例">
+                <option value="">载入示例…</option>
+                <option value="cone">圆锥 + 圆柱孔 + 切块</option>
+                <option value="block">带孔方块</option>
+                <option value="bracket">L 形支架</option>
+                <option value="frustum">圆台 + 通孔</option>
+              </select>
+              <button class="btn" id="douyinExportBtn" title="生成抖音竖屏素材：36 帧转台 ZIP、透明 4K 等轴测图、自动标注卡">抖音素材</button>
+            </div>
+            <div class="more-group">
+              <div class="more-cap">使用与设置</div>
+              <button class="btn" id="howBtn">帮助</button>
+              <label class="check" style="margin:0"><input type="checkbox" id="clickSound" checked>点击音效</label>
+              <input type="range" id="clickVolume" min="0" max="100" value="65" step="5" title="点击音效音量" aria-label="点击音效音量">
+            </div>
+            <div class="more-group more-danger">
+              <div class="more-cap">危险操作</div>
+              <button class="btn danger" id="clearBtn">清空模型</button>
+            </div>
+          </div>
+        </details>
+      </div>
     </div>
 
     <!-- 三视图工具栏 -->
     <div class="actions" id="barViews" style="display:none">
-      <select id="projectionMode" title="投影法"><option value="first">第一角法</option><option value="third">第三角法</option></select>
-      <select id="frontDir" title="主视图方向">
-        <option value="-z">主视：从前向后</option>
-        <option value="+z">主视：从后向前</option>
-        <option value="-x">主视：从左向右</option>
-        <option value="+x">主视：从右向左</option>
-      </select>
-      <select id="sideView" title="侧视图方向">
-        <option value="left">左视图</option>
-        <option value="right">右视图</option>
-      </select>
-      <select id="layoutMode" title="视图布局">
-        <option value="first">第一角布局</option>
-        <option value="third">第三角布局</option>
-        <option value="custom">自定义布局</option>
-      </select>
-      <select id="sheetSize" title="图幅"><option value="A4">A4</option><option value="A3">A3</option><option value="A2">A2</option><option value="A1">A1</option></select>
-      <button class="btn" id="titleBlockBtn" title="填写零件名称、图号、材料、比例等标题栏信息">标题栏…</button>
-      <button class="btn" id="sheetPreviewBtn" title="预览整张图纸（含图框与标题栏），标题栏格可直接点击编辑">图纸预览</button>
-      <details class="bar-more" id="barViewsMore">
-        <summary>更多</summary>
-        <div class="bar-more-menu">
-          <label class="check"><input type="checkbox" id="mirrorProj">镜像投影</label>
-          <label class="check"><input type="checkbox" id="sheetFrame" checked>图框</label>
-          <button class="btn" id="exportViewsBtn" title="将三视图导出为 SVG 图片">导出三视图</button>
-          <button class="btn" id="exportDxfBtn" title="将三视图导出为 DXF，可在 AutoCAD / 中望 / CAXA 里打开">导出 DXF</button>
-          <button class="btn" id="exportPdfBtn" title="将整张图纸（图框+标题栏+真比例）导出为 PDF">导出 PDF</button>
-          <input id="dxfFileInput" type="file" accept=".dxf" hidden>
-        </div>
-      </details>
+      <div class="bar-scroll">
+        <select id="projectionMode" title="投影法"><option value="first">第一角法</option><option value="third">第三角法</option></select>
+        <select id="frontDir" title="主视图方向">
+          <option value="-z">主视：从前向后</option>
+          <option value="+z">主视：从后向前</option>
+          <option value="-x">主视：从左向右</option>
+          <option value="+x">主视：从右向左</option>
+        </select>
+        <select id="sideView" title="侧视图方向">
+          <option value="left">左视图</option>
+          <option value="right">右视图</option>
+        </select>
+      </div>
+      <div class="tb-tail">
+        <button class="btn primary" id="sheetPreviewBtn" title="预览整张图纸（含图框与标题栏），标题栏格可直接点击编辑">图纸预览</button>
+        <details class="bar-more" id="barViewsExport">
+          <summary>导出</summary>
+          <div class="bar-more-menu">
+            <button class="btn" id="exportViewsBtn" title="将三视图导出为 SVG 图片">导出三视图</button>
+            <button class="btn" id="exportDxfBtn" title="将三视图导出为 DXF，可在 AutoCAD / 中望 / CAXA 里打开">导出 DXF</button>
+            <button class="btn" id="exportPdfBtn" title="将整张图纸（图框+标题栏+真比例）导出为 PDF">导出 PDF</button>
+          </div>
+        </details>
+        <details class="bar-more" id="barViewsMore">
+          <summary>更多</summary>
+          <div class="bar-more-menu">
+            <label class="check"><input type="checkbox" id="mirrorProj">镜像投影</label>
+          </div>
+        </details>
+      </div>
     </div>
 
     <!-- 由视图建形工具栏 -->
     <div class="actions" id="barFrom" style="display:none">
-      <button class="btn primary" id="buildBtn">由三视图建形</button>
-      <select id="sketchTool" title="草图工具"><option value="polyline">折线</option><option value="line">直线</option><option value="arc">圆弧</option><option value="rectangle">矩形</option><option value="centerRect">中心矩形</option><option value="circle">圆</option><option value="polygon">正多边形</option></select>
-      <select id="dimensionType" title="尺寸类型"><option value="reference">参考尺寸</option><option value="driving">驱动尺寸</option><option value="locked">锁定约束</option></select>
-      <button class="btn" id="addSketchDimensionBtn" title="选中边则加线长；选中圆则加直径">添加尺寸</button>
-      <button class="btn" id="deleteSketchElementBtn">删除选中</button>
-      <button class="btn" id="sketchUndoBtn" title="撤回上一步草图操作">撤回</button>
-      <span class="hint" id="solverStatus" style="padding:0;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis">自由度 — · 约束 —</span>
-      <details class="bar-more" id="barFromMore">
+      <div class="bar-scroll">
+        <div class="tb-group">
+          <select id="sketchTool" title="草图工具"><option value="polyline">折线</option><option value="line">直线</option><option value="arc">圆弧</option><option value="rectangle">矩形</option><option value="centerRect">中心矩形</option><option value="circle">圆</option><option value="polygon">正多边形</option></select>
+        </div>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <div class="tb-group">
+          <select id="dimensionType" title="尺寸类型"><option value="reference">参考尺寸</option><option value="driving">驱动尺寸</option><option value="locked">锁定约束</option></select>
+          <button class="btn" id="addSketchDimensionBtn" title="选中边则加线长；选中圆则加直径">添加尺寸</button>
+        </div>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <div class="tb-group">
+          <button class="btn" id="deleteSketchElementBtn">删除选中</button>
+          <button class="btn" id="sketchUndoBtn" title="撤回上一步草图操作">撤回</button>
+        </div>
+        <span class="hint" id="solverStatus">自由度 — · 约束 —</span>
+      </div>
+      <div class="tb-tail">
+      <details class="bar-more from-more" id="barFromMore">
         <summary>更多</summary>
-        <div class="bar-more-menu">
-          <div class="more-group">
+        <div class="bar-more-menu from-param" id="fromParam">
+          <div class="from-param-head">
+            <button type="button" class="from-back" id="fromParamBack">返回</button>
+            <strong class="from-param-title" id="fromParamTitle">更多工具</strong>
+            <button type="button" class="from-x" id="fromParamClose" aria-label="关闭">关闭</button>
+          </div>
+          <div class="from-param-body">
+            <nav class="from-param-nav" aria-label="更多工具分类">
+              <button type="button" data-fp="sketch" class="on">草图</button>
+              <button type="button" data-fp="dims">尺寸与约束</button>
+              <button type="button" data-fp="opts">草图选项</button>
+              <button type="button" data-fp="edit">修形</button>
+              <button type="button" data-fp="array">阵列</button>
+            </nav>
+            <div class="from-param-pane">
+              <div class="from-pane-title" id="fromPaneTitle">草图</div>
+          <div class="more-group" data-fp-pane="sketch">
             <div class="more-cap">草图</div>
             <button class="btn" id="importDxfBtn" title="导入 DXF 轮廓到草图并建形">导入 DXF</button>
+            <input id="dxfFileInput" type="file" accept=".dxf" hidden>
             <button class="btn" id="clearDraw">清空草图</button>
             <button class="btn" id="coneBtn" title="画一个带孔的板作为示例">示例：带孔板</button>
           </div>
-          <div class="more-group">
+          <div class="more-group" data-fp-pane="dims" hidden>
             <div class="more-cap">尺寸与约束</div>
             <div class="rowish">
               <button class="btn" id="addCircleDiameterBtn" title="对选中圆添加直径驱动尺寸">直径</button>
@@ -1054,12 +1246,12 @@
               <select id="solverPerfMode" title="求解范围" aria-label="求解范围"><option value="incremental">增量</option><option value="full">全量参考</option></select>
             </div>
           </div>
-          <div class="more-group">
+          <div class="more-group" data-fp-pane="opts" hidden>
             <div class="more-cap">草图选项</div>
             <label class="check"><input type="checkbox" id="sketchSnap" checked>吸附</label>
             <label class="check"><input type="checkbox" id="autoRebuild">自动更新模型</label>
           </div>
-          <div class="more-group">
+          <div class="more-group" data-fp-pane="edit" hidden>
             <div class="more-cap">修形</div>
             <div class="more-field">
               <span class="more-k">倒角距离</span>
@@ -1084,7 +1276,7 @@
               <button class="btn" id="applyMirrorBtn" title="关于视图竖直中线镜像">镜像</button>
             </div>
           </div>
-          <div class="more-group">
+          <div class="more-group" data-fp-pane="array" hidden>
             <div class="more-cap">阵列</div>
             <div class="more-field">
               <span class="more-k">方式</span>
@@ -1100,8 +1292,12 @@
             </div>
             <button class="btn" id="applyArrayBtn">阵列</button>
           </div>
+            </div>
+          </div>
         </div>
       </details>
+      <button class="btn primary" id="buildBtn">由三视图建形</button>
+      </div>
     </div>
 
     <!-- 草图编辑运算：已并入「更多」，保留空壳供旧脚本探测 -->
@@ -1112,12 +1308,19 @@
     <div class="chips" id="chipsModel">
       <div class="chips-tools" id="chipsTools">
         <button class="chip on" data-tool="select">选择</button>
-        <select id="selModeSel" title="选择对象类型" aria-label="选择对象类型">
+        <div class="seg chip-seg" id="selModeSeg" role="group" aria-label="选择对象类型">
+          <button type="button" data-sel="object" class="on">整体</button>
+          <button type="button" data-sel="face">面</button>
+          <button type="button" data-sel="edge">边</button>
+          <button type="button" data-sel="vertex">点</button>
+        </div>
+        <select id="selModeSel" class="sr-only" title="选择对象类型" aria-label="选择对象类型">
           <option value="object">整体</option>
           <option value="face">面</option>
           <option value="edge">边</option>
           <option value="vertex">点</option>
         </select>
+        <span class="tb-sep" aria-hidden="true"></span>
         <select id="selFilterSel" title="选择过滤器" aria-label="选择过滤器">
           <option value="all">不过滤</option>
           <option value="visible">仅可见</option>
@@ -1125,13 +1328,16 @@
           <option value="cylinder">圆柱</option>
           <option value="import">导入件</option>
         </select>
-        <label class="check"><input type="checkbox" id="pierceSel">穿透选择</label>
+        <label class="check" title="穿透选择"><input type="checkbox" id="pierceSel">穿透</label>
         <label class="check"><input type="checkbox" id="handlesOn" checked>手柄</label>
-        <button class="chip" data-tool="move">移动</button>
-        <button class="chip" data-tool="moveY" title="Y 轴移动">Y移</button>
-        <button class="chip" data-tool="moveDown" title="向下移动">下移</button>
-        <button class="chip" data-tool="rotate">旋转</button>
-        <button class="chip" data-tool="scale">缩放</button>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <div class="chip-cluster">
+          <button class="chip" data-tool="move">移动</button>
+          <button class="chip" data-tool="moveY" title="Y 轴移动">Y移</button>
+          <button class="chip" data-tool="moveDown" title="向下移动">下移</button>
+          <button class="chip" data-tool="rotate">旋转</button>
+          <button class="chip" data-tool="scale">缩放</button>
+        </div>
       </div>
       <button type="button" class="chips-nudge" id="chipsNudge" hidden title="后面还有工具，点此向右看" aria-label="向右滚动工具条"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6 4.5 9.5"/></svg></button>
       <div class="chips-views">
@@ -1155,10 +1361,13 @@
       <div id="emptyState" style="display:none">
         <div class="es-card">
           <div class="es-title">从这开始</div>
+          <div class="es-sub">选择一种方式创建第一个零件</div>
           <div class="es-btns">
-            <button class="btn" id="esAdd">加一个形体</button>
+            <button class="btn primary" id="esAdd">加一个形体</button>
             <button class="btn" id="esImport">导入 STL / OBJ</button>
-            <button class="btn" id="esDrawing">照图纸建（填尺寸）</button>
+            <button class="btn" id="esDrawing" title="按图纸标注填尺寸，生成精确零件">照图纸建</button>
+          </div>
+          <div class="es-aux">
             <select id="esSample" aria-label="载入示例">
               <option value="">载入示例…</option>
               <optgroup label="形体示例">
@@ -1168,6 +1377,7 @@
                 <option value="frustum">圆台 + 通孔</option>
               </optgroup>
             </select>
+            <button type="button" class="es-link" id="esHelp">上手</button>
           </div>
           <div class="es-hint">也可以按 F1 看全部快捷键。偏好里仍可载入示例。</div>
         </div>
@@ -1180,6 +1390,7 @@
       <span id="statusActions"></span>
       <span class="hint" id="hintModel">拖动旋转 · 点击选中 · S 缩放 · G 移动 · R 旋转 · 1/2/3 切换视图</span>
       <span class="hint" id="importHint">支持导入封闭 STL/OBJ/GLB；带标注的工程图请用左侧「从图纸参数建模」。</span>
+      <span class="sb-solver" id="solverEcho" hidden></span>
       <span class="sb-dims" id="statusDims">—</span>
     </div>
   </div>
