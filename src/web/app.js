@@ -496,6 +496,7 @@
     refreshObjectList();
     syncTransformUI();
     syncBoolSelects();
+    syncEmptySidebar();
   }
 
   /* ============================================================
@@ -812,6 +813,7 @@
     if (mode === 'from') renderPreview3D();
     const es = document.getElementById('emptyState');
     if (es) es.style.display = (objects.length === 0 && mode === 'model') ? 'grid' : 'none';
+    syncEmptySidebar();
     if (mode === 'views' && sheetPreviewOn) renderSheetPreview();
   }
 
@@ -848,8 +850,16 @@
   function syncTransformUI() {
     const o = activeObj();
     const trBox = document.getElementById('trBox'), trEmpty = document.getElementById('trEmpty');
-    if (!o) { trBox.style.display = 'none'; trEmpty.style.display = 'block'; return; }
-    trBox.style.display = 'block'; trEmpty.style.display = 'none';
+    const trExtras = document.getElementById('trExtras');
+    if (!o) {
+      trBox.style.display = 'none';
+      trEmpty.style.display = 'block';
+      if (trExtras) trExtras.style.display = 'none';
+      return;
+    }
+    trBox.style.display = 'block';
+    trEmpty.style.display = 'none';
+    if (trExtras) trExtras.style.display = 'block';
     const p = o.mesh.position, r = o.mesh.rotation, s = o.mesh.scale;
     const g = o.mesh.geometry; g.computeBoundingBox();
     const bb = g.boundingBox;
@@ -1878,7 +1888,7 @@
       if (v === 'custom') {
         drawingState.slotAssign = currentSlotCells().map(c => c.view);
         layoutEl.value = 'custom';
-        toast('自定义布局：在左侧「视图选项」里指定每个格子放哪个视图');
+        toast('自定义布局：在左侧「图纸设置」里指定每个格子放哪个视图');
       } else {
         drawingState.projection = v;
         drawingState.slotAssign = null;
@@ -1892,18 +1902,35 @@
 
   /* ---------- 空状态引导 / 标题栏弹层 / 图纸预览就地编辑 ---------- */
   let sheetPreviewOn = false;
-  function flashSec(el) {
-    if (!el) return;
-    el.style.boxShadow = '0 0 0 2px var(--accent),0 0 18px var(--glow)';
-    setTimeout(() => { el.style.boxShadow = ''; }, 1200);
-  }
   function bindEmptyState() {
     const add = document.getElementById('esAdd');
     const imp = document.getElementById('esImport');
     const drw = document.getElementById('esDrawing');
-    if (add) add.onclick = () => { const lib = document.getElementById('secLib'); if (lib) { lib.scrollIntoView({ behavior: 'smooth', block: 'center' }); flashSec(lib); } };
+    if (add) add.onclick = () => openSection('secLib');
     if (imp) imp.onclick = () => { const b = document.getElementById('importMeshBtn'); if (b) b.click(); };
-    if (drw) drw.onclick = () => { const s = document.getElementById('secDrawing'); if (s) { s.scrollIntoView({ behavior: 'smooth', block: 'center' }); flashSec(s); } };
+    if (drw) drw.onclick = () => openSection('secDrawing');
+    const esSample = document.getElementById('esSample');
+    if (esSample && window.ProjectFile && typeof ProjectFile.sampleProjects === 'function') {
+      const group = document.createElement('optgroup');
+      group.label = '示例项目';
+      ProjectFile.sampleProjects().forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = 'proj:' + p.id;
+        opt.textContent = p.name;
+        group.appendChild(opt);
+      });
+      esSample.appendChild(group);
+    }
+    if (esSample) esSample.onchange = () => {
+      const v = esSample.value;
+      esSample.value = '';
+      if (!v) return;
+      if (v.indexOf('proj:') === 0) { loadSample(v.slice(5)); return; }
+      const sel = document.getElementById('sampleSel');
+      if (!sel) return;
+      sel.value = v;
+      sel.dispatchEvent(new Event('change'));
+    };
   }
   const TB_FIELDS = [['tbTitle', 'title'], ['tbNo', 'drawingNo'], ['tbMaterial', 'material'], ['tbBy', 'drawnBy'], ['tbDate', 'date'], ['tbCheck', 'checkedBy'], ['tbIndex', 'sheetIndex']];
   const TB_SCALES = ['fit', '1:1', '1:2', '1:5', '1:10', '2:1', '5:1'];
@@ -1945,6 +1972,69 @@
     document.querySelectorAll('details.bar-more[open]').forEach(d => { d.open = false; });
   }
   /* 工具栏为了保持单行用了 overflow-y:hidden，「更多」下拉若仍用 absolute 会被裁掉，看起来像没反应。打开时改用 fixed，按按钮位置摆到视口里。 */
+  const FROM_PARAM_NAME = { sketch: '草图', dims: '尺寸与约束', opts: '草图选项', edit: '修形', array: '阵列' };
+  function showFromParam(id, drill) {
+    const det = document.getElementById('barFromMore');
+    if (!det) return;
+    const key = FROM_PARAM_NAME[id] ? id : 'sketch';
+    det.dataset.fp = key;
+    det.querySelectorAll('[data-fp-pane]').forEach(p => {
+      if (p.dataset.fpPane === key) p.removeAttribute('hidden');
+      else p.setAttribute('hidden', '');
+    });
+    det.querySelectorAll('[data-fp]').forEach(b => b.classList.toggle('on', b.dataset.fp === key));
+    if (drill && det.classList.contains('is-narrow')) det.classList.add('is-drill');
+    const title = document.getElementById('fromParamTitle');
+    const paneTitle = document.getElementById('fromPaneTitle');
+    const label = FROM_PARAM_NAME[key];
+    const drilled = det.classList.contains('is-narrow') && det.classList.contains('is-drill');
+    if (title) title.textContent = drilled ? label : '更多工具';
+    if (paneTitle) paneTitle.textContent = label;
+  }
+  function bindFromParam() {
+    const det = document.getElementById('barFromMore');
+    if (!det || det.dataset.bound) return;
+    det.dataset.bound = '1';
+    det.querySelectorAll('[data-fp]').forEach(b => {
+      b.addEventListener('click', () => showFromParam(b.dataset.fp, true));
+    });
+    const back = document.getElementById('fromParamBack');
+    if (back) back.onclick = () => {
+      det.classList.remove('is-drill');
+      const title = document.getElementById('fromParamTitle');
+      if (title) title.textContent = '更多工具';
+    };
+    const close = document.getElementById('fromParamClose');
+    if (close) close.onclick = () => { det.open = false; };
+    showFromParam(det.dataset.fp || 'sketch', false);
+  }
+  function placeFromParam(details, menu, summary) {
+    const sketch = document.querySelector('.drawcol');
+    const sketchRight = sketch ? sketch.getBoundingClientRect().right : 0;
+    const wideLeft = window.innerWidth - 420 - 16;
+    const narrow = window.innerWidth < 1280 || wideLeft < sketchRight + 16;
+    details.classList.toggle('is-narrow', narrow);
+    if (!narrow) details.classList.remove('is-drill');
+    const w = narrow ? 340 : 420;
+    menu.style.position = 'fixed';
+    menu.style.width = w + 'px';
+    menu.style.maxWidth = w + 'px';
+    menu.style.right = 'auto';
+    menu.style.overflow = 'hidden';
+    menu.style.display = 'flex';
+    const r = summary.getBoundingClientRect();
+    const top = Math.round(r.bottom + 6);
+    const maxH = Math.max(220, window.innerHeight - top - 40);
+    menu.style.maxHeight = maxH + 'px';
+    menu.style.overflowY = 'hidden';
+    let left = window.innerWidth - w - 16;
+    if (left < 12) left = 12;
+    menu.style.left = Math.round(left) + 'px';
+    menu.style.top = top + 'px';
+    const pane = menu.querySelector('.from-param-pane');
+    if (pane) pane.style.maxHeight = Math.max(160, maxH - 48) + 'px';
+    showFromParam(details.dataset.fp || 'sketch', false);
+  }
   function placeBarMoreMenu(details) {
     const menu = details && details.querySelector('.bar-more-menu');
     const summary = details && details.querySelector('summary');
@@ -1956,6 +2046,14 @@
       menu.style.right = '';
       menu.style.maxHeight = '';
       menu.style.overflowY = '';
+      menu.style.width = '';
+      menu.style.maxWidth = '';
+      menu.style.display = '';
+      menu.style.overflow = '';
+      return;
+    }
+    if (details.classList.contains('from-more')) {
+      placeFromParam(details, menu, summary);
       return;
     }
     menu.style.position = 'fixed';
@@ -1983,6 +2081,7 @@
   document.querySelectorAll('details.bar-more').forEach(d => {
     d.addEventListener('toggle', () => placeBarMoreMenu(d));
   });
+  bindFromParam();
   window.addEventListener('resize', placeOpenBarMoreMenus);
   document.addEventListener('scroll', placeOpenBarMoreMenus, true);
   function renderSheetIfOn() { if (sheetPreviewOn) renderSheetPreview(); }
@@ -2410,12 +2509,142 @@
     return target;
   }
 
+  /* 阶段 0 归属（只搬入口，不复制控件）：
+     物体 ← 物体列表、变换
+     创建 ← 形体库、从图纸参数建模（识别/密钥仍在该分区）
+     修改 ← 布尔修改器、切割剖视、工程特征、模型修复
+     上手 ← 帮助（更多）与空状态文字入口
+     三视图投影三项 ← 工具栏左；图纸预览/导出 ← 工具栏右；视图显示/图纸设置 ← 左栏
+     由三视图建形 ← 工具栏最右。画布布尔与布尔修改器都保留。 */
+
+  const SEC_CAT = {
+    secObj: 'object', secTransform: 'object',
+    secLib: 'create', secDrawing: 'create',
+    secBool: 'modify', secCut: 'modify', secFeature: 'modify', secRepair: 'modify'
+  };
+  let taskCat = 'create';
+  let taskCatUserSet = false;
+  let sceneEpoch = null;
+  let relaxTransformOnSelect = true;
+
+  function noteSceneShape() {
+    const empty = objects.length === 0;
+    const epoch = empty ? 'empty' : 'filled';
+    const prev = sceneEpoch;
+    sceneEpoch = epoch;
+    if (prev === null || prev !== epoch) {
+      taskCatUserSet = false;
+      taskCat = empty ? 'create' : 'object';
+      return prev === null ? 'init' : 'transition';
+    }
+    return 'same';
+  }
+
+  function applyWorkspaceChrome() {
+    const panel = document.getElementById('rightPanel');
+    if (panel) panel.classList.add('ws-ready');
+    const isModel = mode === 'model';
+    const isViews = mode === 'views';
+    const head = document.getElementById('panelHead');
+    if (head) head.hidden = !isModel;
+    document.querySelectorAll('#taskCats button').forEach(b => {
+      const on = isModel && b.dataset.cat === taskCat;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('#rightPanel .sec[data-cat]').forEach(sec => {
+      sec.style.display = (isModel && sec.dataset.cat === taskCat) ? 'block' : 'none';
+    });
+    ['secViewOpts', 'secSheet'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = isViews ? 'block' : 'none';
+    });
+  }
+
+  function applyTaskCat(cat, pin) {
+    if (cat === 'object' || cat === 'create' || cat === 'modify') taskCat = cat;
+    if (pin) taskCatUserSet = true;
+    applyWorkspaceChrome();
+  }
+
+  function compactEmptySections() {
+    ['secLib', 'secDrawing', 'secTransform'].forEach(id => {
+      const sec = document.getElementById(id);
+      if (!sec || sec.dataset.userOpen === '1') return;
+      sec.classList.add('collapsed');
+    });
+    savePanelSecs();
+  }
+
+  /* 空画布默认「创建」且变换收起。分类只在初始化、空↔有模型时改默认。
+     用户手动选过的分类，普通重绘不抢回去。 */
+  function syncEmptySidebar() {
+    const panel = document.getElementById('rightPanel');
+    const empty = objects.length === 0;
+    const change = noteSceneShape();
+    if (panel) panel.classList.toggle('scene-empty', empty);
+    const tr = document.getElementById('secTransform');
+    if (empty) {
+      if (change === 'init' || change === 'transition') compactEmptySections();
+      else if (tr && tr.dataset.userOpen !== '1' && !tr.classList.contains('collapsed') && taskCat !== 'object') {
+        tr.classList.add('collapsed');
+        savePanelSecs();
+      }
+      if (tr) relaxTransformOnSelect = tr.dataset.userOpen !== '1';
+      applyWorkspaceChrome();
+      return;
+    }
+    applyWorkspaceChrome();
+    if (!tr || !relaxTransformOnSelect || !activeId) return;
+    if (change !== 'transition' && taskCat !== 'object') return;
+    relaxTransformOnSelect = false;
+    if (!tr.classList.contains('collapsed')) return;
+    const otherOpen = panelSecs().some(s => s !== tr && s.offsetParent !== null && !s.classList.contains('collapsed'));
+    if (!otherOpen) expandPanelSec('secTransform');
+  }
+
+  function openSection(id) {
+    const cat = SEC_CAT[id];
+    if (cat) applyTaskCat(cat, true);
+    if (typeof mode !== 'undefined' && mode !== 'model' && typeof setMode === 'function') setMode('model');
+    const sec = document.getElementById(id);
+    if (sec) sec.dataset.userOpen = '1';
+    const opened = expandPanelSec(id);
+    if (!opened) return;
+    try { opened.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { opened.scrollIntoView(); }
+  }
+
+  function revealEl(el) {
+    if (!el || !el.closest) return;
+    const sec = el.closest('#rightPanel .sec');
+    if (sec && sec.id && SEC_CAT[sec.id]) {
+      applyTaskCat(SEC_CAT[sec.id], true);
+      if (mode !== 'model') setMode('model');
+      applyWorkspaceChrome();
+      if (sec.classList.contains('collapsed')) expandPanelSec(sec.id);
+    } else if (sec && (sec.id === 'secViewOpts' || sec.id === 'secSheet')) {
+      if (mode !== 'views') setMode('views');
+      applyWorkspaceChrome();
+      if (sec.classList.contains('collapsed')) expandPanelSec(sec.id);
+    }
+    const bar = el.closest('#barModel,#barViews,#barFrom');
+    if (bar) {
+      const want = bar.id === 'barViews' ? 'views' : bar.id === 'barFrom' ? 'from' : 'model';
+      if (mode !== want) setMode(want);
+    }
+    const pane = el.closest('[data-fp-pane]');
+    if (pane && typeof showFromParam === 'function') showFromParam(pane.dataset.fpPane, true);
+    const det = el.closest('details.bar-more');
+    if (det && !det.open) det.open = true;
+  }
+  window.__dsRevealEl = revealEl;
+
   function bindPanel() {
     const KEY = SEC_KEY;
     let collapsed = null;
     try { collapsed = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { collapsed = null; }
     if (!Array.isArray(collapsed)) {
-      collapsed = ['secObj', 'secBool', 'secCut', 'secRepair', 'secFeature', 'secDrawing', 'secLib'];
+      collapsed = ['secTransform', 'secObj', 'secBool', 'secCut', 'secRepair', 'secFeature', 'secDrawing', 'secLib'];
     }
     const secs = panelSecs();
     secs.forEach(sec => {
@@ -2437,12 +2666,26 @@
         if (!h) return;
         const sec = h.parentElement;
         if (!sec || !sec.classList.contains('sec') || !sec.id) return;
-        if (sec.classList.contains('collapsed')) { expandPanelSec(sec.id); return; }
+        if (sec.classList.contains('collapsed')) {
+          if (sec.id === 'secTransform') sec.dataset.userOpen = '1';
+          expandPanelSec(sec.id);
+          return;
+        }
         /* 只剩这一块可见时不许收（三视图页就只有「视图选项」一块），否则面板变空白且无标题可点回来 */
         const others = panelSecs().filter(s => s !== sec && s.offsetParent !== null);
         if (!others.length) return;
         sec.classList.add('collapsed');
+        if (sec.id === 'secTransform') delete sec.dataset.userOpen;
         savePanelSecs();
+      });
+    }
+    const cats = document.getElementById('taskCats');
+    if (cats && !cats.dataset.bound) {
+      cats.dataset.bound = '1';
+      cats.addEventListener('click', ev => {
+        const b = ev.target.closest('button');
+        if (!b || !b.dataset.cat) return;
+        applyTaskCat(b.dataset.cat, true);
       });
     }
     const grip = document.getElementById('panelGrip');
@@ -2511,7 +2754,7 @@
       cellLabel.map((lab, i) =>
         `<div class="row" style="margin-bottom:var(--sp-1)"><label style="width:38px">${lab}</label>` +
         `<select id="slotSel${i}" style="flex:1"></select></div>`).join('');
-    const host = document.getElementById('viewsOpts') || document.getElementById('rightPanel');
+    const host = document.getElementById('sheetOpts') || document.getElementById('viewsOpts') || document.getElementById('rightPanel');
     if (host) host.appendChild(box);
     for (let i = 0; i < 4; i++) {
       const sel = document.getElementById('slotSel' + i);
@@ -3101,6 +3344,25 @@
     return { minX, maxX, minY, maxY };
   }
 
+  /* 轴测取景。透视相机看向包围球球心。
+     球与视锥相切的距离是 R / sin(半角)。原先用未归一化的 (0.62, 0.5, 0.7)×3.1R，
+     实际只有约 3.29R，30° 垂直视场要约 3.86R 才贴边，近端底边会被视口裁掉。 */
+  function frameIsoCamera(cam, sphere, w, h) {
+    const dir = new THREE.Vector3(0.62, 0.5, 0.7).normalize();
+    const aspect = Math.max(0.25, w / Math.max(1, h));
+    const vHalf = (cam.fov * Math.PI / 180) / 2;
+    const hHalf = Math.atan(Math.tan(vHalf) * aspect);
+    const limit = Math.min(vHalf, hHalf);
+    const radius = Math.max(1, sphere.radius);
+    const dist = (radius / Math.sin(limit)) * 1.16;
+    cam.aspect = aspect;
+    cam.near = Math.max(0.05, dist - radius * 4);
+    cam.far = dist + radius * 8;
+    cam.position.copy(sphere.center).addScaledVector(dir, dist);
+    cam.lookAt(sphere.center);
+    cam.updateProjectionMatrix();
+  }
+
   /* ---------- 立体对照 ---------- */
   let prevRenderer = null;
   function renderSolidPreview() {
@@ -3123,7 +3385,7 @@
     cell.appendChild(cv);
     const w = Math.max(80, cell.clientWidth), h = Math.max(80, cell.clientHeight);
 
-    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, preserveDrawingBuffer: true });
     // 与浅色同一套清晰度：固定 2x 像素比，避免暗色主题下发糊
     r.setPixelRatio(2);
     r.setSize(w, h, true);
@@ -3157,9 +3419,7 @@
     const bb = new THREE.Box3().setFromObject(grp);
     const sp = bb.getBoundingSphere(new THREE.Sphere());
     const c = new THREE.PerspectiveCamera(30, w / h, 1, 8000);
-    const d = Math.max(20, sp.radius) * 3.1;
-    c.position.set(sp.center.x + d * .62, sp.center.y + d * .5, sp.center.z + d * .7);
-    c.lookAt(sp.center);
+    frameIsoCamera(c, sp, w, h);
     r.render(sc, c);
 
     if (prevRenderer && prevRenderer !== r) { try { prevRenderer.dispose(); } catch (e) {} }
@@ -3260,21 +3520,6 @@
     const importHint = document.getElementById('importHint');
     if (importHint) importHint.style.display = isModel ? 'block' : 'none';
     document.getElementById('chipsModel').style.display = isModel ? 'flex' : 'none';
-    document.getElementById('secTransform').style.display = isModel ? 'block' : 'none';
-    document.getElementById('secObj').style.display = isModel ? 'block' : 'none';
-    document.getElementById('secBool').style.display = isModel ? 'block' : 'none';
-    const sc = document.getElementById('secCut');
-    if (sc) sc.style.display = isModel ? 'block' : 'none';
-    document.getElementById('secLib').style.display = isModel ? 'block' : 'none';
-    ['secRepair', 'secFeature', 'secDrawing'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.style.display = isModel ? 'block' : 'none';
-    });
-    // 视图选项只在三视图页显示（它属于图纸，不属于建模）
-    const vo = document.getElementById('secViewOpts');
-    if (vo) vo.style.display = m === 'views' ? 'block' : 'none';
-    const qs = document.getElementById('quickStart');
-    if (qs) qs.style.display = isModel ? 'flex' : 'none';
 
     const stageEl = document.getElementById('stage');
     const statusEl = document.querySelector('.statusbar');
@@ -3282,6 +3527,8 @@
     statusEl.style.display = 'flex';
 
     ensureLayout();
+    applyWorkspaceChrome();
+    if (typeof placeSolverEcho === 'function') placeSolverEcho();
     document.getElementById('viewsWrapHost').style.display = m === 'views' ? 'flex' : 'none';
     document.getElementById('fromWrapHost').style.display = m === 'from' ? 'flex' : 'none';
 
@@ -3295,6 +3542,10 @@
       // 回到建模时把状态栏切回模型信息，不要停留在「三视图已更新」
       const sm = document.getElementById('statusMain');
       if (sm) sm.textContent = objects.length ? `就绪 · ${objects.length} 物体` : '空模型 · 从形体库添加';
+    } else if (m === 'from') {
+      const sm = document.getElementById('statusMain');
+      if (sm) sm.textContent = '草图';
+      if (typeof resize === 'function') requestAnimationFrame(() => resize());
     } else if (typeof resize === 'function') {
       requestAnimationFrame(() => resize());
     }
@@ -3348,7 +3599,7 @@
     const sec = document.createElement('section');
     sec.className = 'sec';
     sec.id = 'secViewOpts';
-    sec.innerHTML = `<h4><span class="n">★</span>视图选项</h4>
+    sec.innerHTML = `<h4><span class="n">★</span>视图显示</h4>
       <label class="check"><input type="checkbox" id="optDashed" checked>虚线（被遮挡的内腔棱线）</label>
       <label class="check"><input type="checkbox" id="optAux" checked>投影辅助（长对正 / 高平齐）</label>
       <label class="check"><input type="checkbox" id="optSolid" checked>立体对照</label>
@@ -3357,8 +3608,9 @@
       <label class="check"><input type="checkbox" id="optSectionMarks" checked>剖切符号 A—A</label>
       <label class="check"><input type="checkbox" id="optCenterlines" checked>中心线（回转特征轴线）</label>`;
     const scrollHost = document.getElementById('rightScroll') || document.getElementById('rightPanel');
-    const bar = document.getElementById('quickStart');
-    scrollHost.insertBefore(sec, bar ? bar.nextSibling : scrollHost.firstChild);
+    const sheet = document.getElementById('secSheet');
+    if (sheet && sheet.parentNode === scrollHost) scrollHost.insertBefore(sec, sheet);
+    else scrollHost.insertBefore(sec, scrollHost.firstChild);
     sec.style.display = (mode === 'views') ? 'block' : 'none';
 
     document.getElementById('optDashed').onchange = e => { viewOpts.dashed = e.target.checked; renderViews(); };
@@ -3372,6 +3624,7 @@
     syncLayoutControls();
     bindDrawingToolbar();
     applyDrawingLayout();
+    if (window.Icons && typeof window.Icons.inject === 'function') window.Icons.inject();
   }
 
   /* ============================================================
@@ -3524,6 +3777,7 @@
       redrawSketch(svg, k);
 
       box.onclick = e => {
+        document.querySelectorAll('[data-dbox]').forEach(n => n.classList.toggle('is-active', n === box));
         if (e.target.classList.contains('clr')) return;
         const pt = sketchSvgPoint(box, e.clientX, e.clientY);
         if (!pt) return;
@@ -3783,6 +4037,18 @@
     const loops=Object.values(parametric.views).flat();const vertices=loops.reduce((n,l)=>n+l.vertices.length,0);
     const constraints=parametric.constraints.length;const dof=result?.dof??Math.max(0,vertices*2-constraints);
     el.textContent=result&&!result.ok?`求解冲突 ${result.conflicts.length} · 已保留上次有效几何`: `自由度 ${dof} · 约束 ${constraints}`;
+    placeSolverEcho();
+  }
+  function placeSolverEcho() {
+    const el = document.getElementById('solverStatus');
+    const echo = document.getElementById('solverEcho');
+    const narrow = window.innerWidth < 1280;
+    if (el) el.classList.toggle('is-parked', mode === 'from' && narrow);
+    if (!echo) return;
+    if (mode === 'from' && narrow && el) {
+      echo.hidden = false;
+      echo.textContent = el.textContent;
+    } else echo.hidden = true;
   }
 
   function selectedStableLoop() {
@@ -4167,7 +4433,7 @@
     const w = Math.max(80, host.clientWidth);
     const h = Math.max(80, host.clientHeight);
     if (sketchPrevRenderer) { try { sketchPrevRenderer.dispose(); } catch (e) {} }
-    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, preserveDrawingBuffer: true });
     r.setPixelRatio(Math.min(devicePixelRatio, 2));
     r.setSize(w, h, true);   // true = 同时更新 canvas 的 CSS 尺寸
     r.setClearColor(0xfaf8f3, 1);
@@ -4189,9 +4455,7 @@
     const bb = new THREE.Box3().setFromObject(grp);
     const sp = bb.getBoundingSphere(new THREE.Sphere());
     const c = new THREE.PerspectiveCamera(30, w / h, 1, 8000);
-    const d = Math.max(20, sp.radius) * 3.0;
-    c.position.set(sp.center.x + d * .62, sp.center.y + d * .5, sp.center.z + d * .72);
-    c.lookAt(sp.center);
+    frameIsoCamera(c, sp, w, h);
     r.render(sc, c);
     sketchPrevRenderer = r;
   }
@@ -5575,10 +5839,15 @@
   const axisWidget = document.getElementById('axisWidget');
   function drawAxisWidget() {
     const cx = 20, cy = 26, L = 12;
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    /* 三轴分开：X 红、Y 绿、Z 蓝。深色画布上用亮一档，避免蓝字沉进底色。 */
+    const axisColor = dark
+      ? { x: '#FF8B73', y: '#5DDB8F', z: '#7DB3F2' }
+      : { x: '#C4472E', y: '#1F7A46', z: '#1D4F91' };
     const dirs = [
-      { v: new V3(1, 0, 0), c: '#B4472A', t: 'X' },
-      { v: new V3(0, 1, 0), c: '#1D4F91', t: 'Y' },
-      { v: new V3(0, 0, 1), c: '#1D4F91', t: 'Z' }
+      { v: new V3(1, 0, 0), c: axisColor.x, t: 'X' },
+      { v: new V3(0, 1, 0), c: axisColor.y, t: 'Y' },
+      { v: new V3(0, 0, 1), c: axisColor.z, t: 'Z' }
     ];
     const rot = new THREE.Matrix4().extractRotation(camera.matrixWorldInverse);
     let h = '';
@@ -5789,7 +6058,28 @@
     camera.aspect = r.width / r.height;
     camera.updateProjectionMatrix();
   }
-  window.addEventListener('resize', () => { resize(); if (mode === 'views') renderViews(); });
+  function syncChipsToolsOverflow() {
+    const sc = document.getElementById('chipsTools');
+    const nudge = document.getElementById('chipsNudge');
+    if (!sc) return;
+    const more = sc.scrollWidth - sc.clientWidth - sc.scrollLeft > 4;
+    sc.classList.toggle('can-scroll-right', more);
+    if (nudge) {
+      if (more) nudge.removeAttribute('hidden');
+      else nudge.setAttribute('hidden', '');
+    }
+  }
+  const chipsToolsEl = document.getElementById('chipsTools');
+  const chipsNudgeEl = document.getElementById('chipsNudge');
+  if (chipsToolsEl) chipsToolsEl.addEventListener('scroll', syncChipsToolsOverflow, { passive: true });
+  if (chipsNudgeEl && chipsToolsEl) {
+    chipsNudgeEl.onclick = () => {
+      chipsToolsEl.scrollBy({ left: 140, behavior: 'smooth' });
+      setTimeout(syncChipsToolsOverflow, 220);
+    };
+  }
+  window.addEventListener('resize', () => { resize(); syncChipsToolsOverflow(); placeSolverEcho(); placeOpenBarMoreMenus(); if (mode === 'views') renderViews(); });
+  requestAnimationFrame(syncChipsToolsOverflow);
 
   (function loop() {
     if (mode === 'model') renderer.render(scene, camera);
@@ -5993,8 +6283,20 @@
       invalidateSubObjects();
       applySelectionVisual();
       updateSelectionStatus();
+      const seg = document.getElementById('selModeSeg');
+      if (seg) seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.sel === modeSel.value));
       toast('选择模式：' + modeSel.selectedOptions[0].textContent);
     };
+    const seg = document.getElementById('selModeSeg');
+    if (seg && !seg.dataset.bound) {
+      seg.dataset.bound = '1';
+      seg.addEventListener('click', ev => {
+        const b = ev.target.closest('button');
+        if (!b || !modeSel) return;
+        modeSel.value = b.dataset.sel;
+        modeSel.dispatchEvent(new Event('change'));
+      });
+    }
     const filterSel = document.getElementById('selFilterSel');
     if (filterSel) filterSel.onchange = () => {
       toast('过滤器：' + filterSel.selectedOptions[0].textContent);
@@ -6037,7 +6339,7 @@
     let start = null;
     const overlay = document.createElement('div');
     overlay.id = 'boxSelRect';
-    overlay.style.cssText = 'position:fixed;border:1px solid #1D4F91;background:rgba(47,106,79,.08);pointer-events:none;display:none;z-index:40';
+    overlay.style.cssText = 'position:fixed;border:1px solid var(--accent);background:rgba(29,79,145,.08);background:color-mix(in srgb, var(--accent) 8%, transparent);pointer-events:none;display:none;z-index:40';
     document.body.appendChild(overlay);
 
     canvas.addEventListener('pointerdown', e => {
@@ -6442,30 +6744,11 @@
     let seen = false;
     try { seen = localStorage.getItem(ONBOARD_KEY) === '1'; } catch (e) {}
     // 首启只留教程选课这一套（tutorial.js），三步卡改成「上手」按钮按需打开
-    bindQuickStart();
-
-  /* 左栏顶部的「加形体 / 照图纸建 / 上手」常驻入口 */
-  function openSection(id) {
-    const sec = expandPanelSec(id);
-    if (!sec) return;
-    try { sec.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { sec.scrollIntoView(); }
-  }
-
-  function bindQuickStart() {
-    const shape = document.getElementById('qsShape');
-    if (shape) shape.onclick = function () { openSection('secLib'); };
-    const draw = document.getElementById('qsDraw');
-    if (draw) draw.onclick = function () {
-      openSection('secDrawing');
-      const t = document.getElementById('dpTemplate');
-      if (t && t.focus) setTimeout(function () { t.focus(); }, 260);
-    };
-    const help = document.getElementById('qsHelp');
+    const help = document.getElementById('esHelp');
     if (help) help.onclick = function () {
       if (window.Tutorial && typeof Tutorial.open === 'function') Tutorial.open();
       else renderOnboard();
     };
-  }
 })();
 
   /* ---------- 快捷键面板 ---------- */
@@ -6957,11 +7240,7 @@
   }
 
   function focusDrawingStep(n) {
-    const sec = expandPanelSec('secDrawing');
-    if (sec) {
-      setMode('model');
-      sec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
+    openSection('secDrawing');
     showDpStep(n);
   }
 
@@ -8184,7 +8463,7 @@
           }
         }
       } catch (e) { console.warn('自动恢复备份失败', e); }
-      if (!restored) toast('空白画布：从左侧「形体库」加一个形体，或用「从图纸参数建模」照图纸建');
+      if (!restored) toast('空白画布：左侧「创建」里加形体，或用「从图纸参数建模」照图纸建');
     }
     const m0 = q.get('mode');
     if (m0 === 'views' || m0 === 'from') setMode(m0);

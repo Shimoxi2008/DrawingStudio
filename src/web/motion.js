@@ -313,7 +313,7 @@
 
     spotlight();
     // cursorGlow removed: mouse-follow halo deleted per user request
-    ['qsShape', 'qsDraw', 'qsHelp', 'esAdd'].forEach(function (id) {
+    ['esAdd', 'esHelp', 'buildBtn', 'sheetPreviewBtn'].forEach(function (id) {
       magnet(document.getElementById(id));
     });
     tilt(document.querySelector('.es-card'));

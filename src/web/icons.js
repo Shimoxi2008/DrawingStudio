@@ -484,7 +484,9 @@
     secRepair: 'wrench',
     secFeature: 'feature',
     secDrawing: 'file',
-    secLib: 'shapes'
+    secLib: 'shapes',
+    secViewOpts: 'threeview',
+    secSheet: 'table'
   };
 
   function injectSecIcons(root) {

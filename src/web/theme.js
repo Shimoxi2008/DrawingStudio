@@ -126,6 +126,12 @@
     '}',
     'html[data-theme="dark"] .viewsWrap{background:#FAF8F3}',
     'html[data-theme="dark"] .dbox{background:#FFFFFF}',
+    'html[data-theme="dark"] .dbox.is-active{background:#F4F7FC;border-color:#1D4F91;box-shadow:inset 0 0 0 1px #1D4F91}',
+    'html[data-theme="dark"] .axis-k.ax-x{color:#FF8B73}',
+    'html[data-theme="dark"] .axis-k.ax-y{color:#5DDB8F}',
+    'html[data-theme="dark"] .axis-k.ax-z{color:#7DB3F2}',
+    'html[data-theme="dark"] .task-cats{background:#14171C}',
+    'html[data-theme="dark"] #clearBtn.primary{background:var(--warn);border-color:var(--warn);color:#1A120E}',
     'html[data-theme="dark"] .dbox .clr{background:#FFFFFF;color:#6E685C}',
     'html[data-theme="dark"] .dbox .clr:hover{color:#B4472A}',
     /* 图纸预览/就地编辑仍是纸面 */

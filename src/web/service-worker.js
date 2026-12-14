@@ -4,7 +4,7 @@
      - 运行中：缓存优先（这是纯本地工具，资源不会变），缺失再走网络
      - 升级：改 VERSION 即可让旧缓存整体失效
 */
-const VERSION = 'v32';
+const VERSION = 'v34';
 const CACHE = 'drawing-studio-' + VERSION;
 
 // 应用外壳 + 首屏必需资源

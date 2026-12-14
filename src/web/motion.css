@@ -114,25 +114,6 @@
 .shape.fx-spot-on::before,.obj.fx-spot-on::before,.es-card.fx-spot-on::before{opacity:1}
 
 /* ------------------------------------------------------------
-   全局鼠标光晕 —— 一层很淡的光跟着指针走
-   固定定位、pointer-events:none，只动 transform
-   ------------------------------------------------------------ */
-#fxCursorGlow{
-  position:fixed;left:0;top:0;
-  width:520px;height:520px;margin:-260px 0 0 -260px;
-  border-radius:50%;
-  pointer-events:none;z-index:1;
-  background:radial-gradient(circle,var(--glow-soft) 0%,transparent 62%);
-  opacity:0;
-  transition:opacity 260ms var(--ease);
-  will-change:transform;
-}
-#fxCursorGlow.fx-on{opacity:1}
-#fxCursorGlow.fx-press{
-  background:radial-gradient(circle,var(--glow) 0%,transparent 58%);
-}
-
-/* ------------------------------------------------------------
    卡片悬停发光 —— 形体库 / 工程特征 / 物体列表 / 空状态卡
    只在悬停时亮起，描边同色，阴影带一点色（不是霓虹）
    ------------------------------------------------------------ */
@@ -212,10 +193,6 @@
   }
 
   .shape::before,.obj::before,.es-card::before{transition:none}
-  #fxCursorGlow{display:none}
   .btn.primary::after,.es-btns .btn.primary::after{display:none}
   .fx-tilt,.fx-mag{transition:none}
 }
-
-/* mouse cursor glow disabled (keep other glows) */
-#fxCursorGlow{display:none !important;pointer-events:none !important;}
